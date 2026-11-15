@@ -1,0 +1,835 @@
+{
+  "status": "unpublished consolidated candidate disclosure",
+  "scope": "Omitted direct dependencies; selected source only, not a standalone application or test suite.",
+  "files": [
+    {
+      "path": "docs/architecture/helix-agent-api-v1.md",
+      "category": "service_documentation",
+      "reason": "The hosted API documentation resource is outside the selected code inventory. Route references do not bundle the documentation or prove its deployed availability.",
+      "referenced_by": [
+        "server/routes/__tests__/agent-access-discovery.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/provider-parity.test.ts"
+      ]
+    },
+    {
+      "path": "docs/evidence/eh-g8-environment-spatial-navigation-v1/nav1c-selected-player-capture-fixture.json",
+      "category": "research_evidence",
+      "reason": "Research audit or captured replay evidence is outside selected source. Its omission prevents reproducing the corresponding evidence-dependent cases from this preview alone; source publication is not a proof or observed-world claim.",
+      "referenced_by": [
+        "server/services/environment-connectors/navigation/__tests__/minecraft-native-collision-replay.test.ts",
+        "server/services/environment-connectors/navigation/__tests__/minecraft-navigation-collision-observation.test.ts",
+        "server/services/environment-connectors/probe/__tests__/durable-broker.test.ts"
+      ]
+    },
+    {
+      "path": "server/auth/helix-desktop-mcp-identity.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+        "server/mcp/__tests__/helix-mcp-private-clock.test.ts",
+        "server/routes/__tests__/helix-mcp-catalog-pagination.test.ts",
+        "server/routes/__tests__/solar-magnetic-mcp-http-catalog.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/interpreter-configured-generation.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/interpreter-mcp-lease.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/interpreter-principal-guard.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/interpreter-turn-context.test.ts",
+        "server/services/shared-live-room-control/__tests__/owner-interpreter-result-disclosure.test.ts"
+      ]
+    },
+    {
+      "path": "server/db/client.ts",
+      "category": "database_runtime",
+      "reason": "Database runtime and these unselected migrations are omitted. No database rows, migration runner or complete schema/deployment is supplied.",
+      "referenced_by": [
+        "server/__tests__/friends-voice-party-dual-broker-acceptance.test.ts",
+        "server/__tests__/friends-voice-party-schema.test.ts",
+        "server/__tests__/local-pg-mem-persistence.test.ts",
+        "server/__tests__/research-library-paper-evidence-sidecar.test.ts",
+        "server/__tests__/research-library-store.test.ts",
+        "server/db/__tests__/durable-snapshot-confirmation.test.ts",
+        "server/db/__tests__/emergency-stop-snapshot.test.ts",
+        "server/db/__tests__/fixtures/steering-process-recovery.ts",
+        "server/db/__tests__/local-clock-timestamp.test.ts",
+        "server/db/__tests__/local-hosted-budget-restart.test.ts",
+        "server/db/__tests__/native-event-receipt-persistence.test.ts",
+        "server/db/__tests__/native-hosted-dispatch-persistence.test.ts",
+        "server/db/__tests__/native-hosted-result-persistence.test.ts",
+        "server/db/__tests__/pairing-atomic-snapshot.test.ts",
+        "server/db/__tests__/pairing-ledger-snapshot.test.ts",
+        "server/db/__tests__/pairing-read-durability-cost.test.ts",
+        "server/db/__tests__/personal-task-result-snapshot.test.ts",
+        "server/db/__tests__/reasoning-run-association-reconstruction.test.ts",
+        "server/db/__tests__/room-result-disclosure-persistence.test.ts",
+        "server/db/__tests__/shared-room-text-release-persistence.test.ts",
+        "server/db/__tests__/temporal-full-schema-snapshot.test.ts",
+        "server/db/__tests__/temporal-persistence-reopen.test.ts",
+        "server/db/__tests__/temporal-process-phase.test.ts",
+        "server/mcp/__tests__/helix-mcp-minecraft-pending-bootstrap.test.ts",
+        "server/routes/__tests__/agent-connections-native-pairing.test.ts",
+        "server/routes/__tests__/brokerage-connections.test.ts",
+        "server/routes/__tests__/environment-connector-platform.test.ts",
+        "server/routes/__tests__/hosted-room-native-conversation-integration.test.ts",
+        "server/routes/__tests__/minecraft-local-lifecycle-route.test.ts",
+        "server/routes/__tests__/profile-storage-recovery.test.ts",
+        "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+        "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+        "server/services/environment-connectors/pairing/__tests__/private-package-broker.test.ts",
+        "server/services/environment-connectors/pairing/__tests__/private-package-policy.test.ts",
+        "server/services/environment-connectors/pairing/__tests__/private-policy-fixture.ts",
+        "server/services/environment-connectors/pairing/__tests__/service.test.ts",
+        "server/services/environment-connectors/probe/__tests__/durable-broker.test.ts",
+        "server/services/environment-connectors/profiles/__tests__/room-read-grant-store.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-environment-subject-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-local-persistence.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/shared-live-room-confirmation-integration.test.ts",
+        "server/services/theory/__tests__/runtime-tool-confirmation-postgres-replay-ledger.spec.ts"
+      ]
+    },
+    {
+      "path": "server/db/migrations/155_managed_ai_seller_budget_epochs.ts",
+      "category": "database_runtime",
+      "reason": "Database runtime and these unselected migrations are omitted. No database rows, migration runner or complete schema/deployment is supplied.",
+      "referenced_by": [
+        "server/routes/__tests__/managed-ai-text-turn.test.ts"
+      ]
+    },
+    {
+      "path": "server/db/migrations/195_managed_ai_device_voice_consent.ts",
+      "category": "database_runtime",
+      "reason": "Database runtime and these unselected migrations are omitted. No database rows, migration runner or complete schema/deployment is supplied.",
+      "referenced_by": [
+        "server/routes/__tests__/managed-ai-device-links.test.ts",
+        "server/routes/__tests__/managed-ai-text-turn.test.ts"
+      ]
+    },
+    {
+      "path": "server/mcp/helix-mcp-server.ts",
+      "category": "central_dispatch",
+      "reason": "Central MCP/workstation dispatch and policy implementation is not included in this selected snapshot. Imported interfaces do not constitute a complete tool server or grant capability access.",
+      "referenced_by": [
+        "server/mcp/__tests__/helix-mcp-brokerage-paper-observer.test.ts",
+        "server/mcp/__tests__/helix-mcp-brokerage-read.test.ts",
+        "server/mcp/__tests__/helix-mcp-brokerage-resident-bootstrap.test.ts",
+        "server/mcp/__tests__/helix-mcp-civilization-geospatial-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-companion-custody-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-companion-follow-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-companion-mining-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-companion-presence-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-device-check.test.ts",
+        "server/mcp/__tests__/helix-mcp-environment-durable-goal.test.ts",
+        "server/mcp/__tests__/helix-mcp-environment-monitor.test.ts",
+        "server/mcp/__tests__/helix-mcp-environment-reasoning-role.test.ts",
+        "server/mcp/__tests__/helix-mcp-environment-subject.test.ts",
+        "server/mcp/__tests__/helix-mcp-minecraft-action.test.ts",
+        "server/mcp/__tests__/helix-mcp-minecraft-local-lifecycle.test.ts",
+        "server/mcp/__tests__/helix-mcp-minecraft-pending-bootstrap.test.ts",
+        "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+        "server/mcp/__tests__/helix-mcp-nhm2-canonical-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-private-clock.test.ts",
+        "server/mcp/__tests__/helix-mcp-public-ui-catalog.test.ts",
+        "server/mcp/__tests__/helix-mcp-realtime-texture-pack-harness.test.ts",
+        "server/mcp/__tests__/helix-mcp-room-floor.test.ts",
+        "server/mcp/__tests__/helix-mcp-solar-active-regions.test.ts",
+        "server/mcp/__tests__/helix-mcp-solar-evidence-retrieval.test.ts",
+        "server/mcp/__tests__/helix-mcp-solar-live-preview.test.ts",
+        "server/mcp/__tests__/helix-mcp-solar-magnetic-bundle.test.ts",
+        "server/mcp/__tests__/helix-mcp-solar-package.test.ts",
+        "server/mcp/__tests__/helix-mcp-solar-registered-regions.test.ts",
+        "server/mcp/__tests__/helix-mcp-spaceengine-scene-preview.test.ts",
+        "server/mcp/__tests__/helix-mcp-spaceengine-solar-scene.test.ts",
+        "server/mcp/__tests__/helix-mcp-surface-registry.test.ts",
+        "server/mcp/__tests__/helix-mcp-yb171-clock-proposal.test.ts",
+        "server/routes/__tests__/helix-mcp-catalog-pagination.test.ts",
+        "server/routes/__tests__/helix-shared-live-room-transports.test.ts",
+        "server/routes/__tests__/solar-magnetic-presentation-mcp-e2e.test.ts"
+      ]
+    },
+    {
+      "path": "server/routes/agi.realtime-room/connector-pairing-routes.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/routes/managed-ai-device-links.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/routes/__tests__/managed-ai-device-links.test.ts"
+      ]
+    },
+    {
+      "path": "server/routes/managed-ai-status.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/routes/__tests__/managed-ai-device-links.test.ts",
+        "server/routes/__tests__/managed-ai-status.test.ts"
+      ]
+    },
+    {
+      "path": "server/routes/managed-ai-text-turn.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/routes/__tests__/managed-ai-text-turn.test.ts"
+      ]
+    },
+    {
+      "path": "server/security/desktop-session.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/routes/__tests__/personal-mcp-p1-context.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/brokerage/provider-credential-vault.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/db/__tests__/pairing-ledger-snapshot.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/discord/discord-voice-bridge-issuance.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/turn-actor-context.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/actions/action-broker.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/__tests__/environment-action-contract.test.ts",
+        "server/__tests__/minecraft-fluid-sequence-contract.test.ts",
+        "server/__tests__/minecraft-reactive-program-evidence.test.ts",
+        "server/db/__tests__/native-event-receipt-persistence.test.ts",
+        "server/db/__tests__/temporal-persistence-reopen.test.ts",
+        "server/mcp/__tests__/helix-mcp-minecraft-action.test.ts",
+        "server/routes/__tests__/environment-temporal-delivery.test.ts",
+        "server/services/environment-connectors/actions/__tests__/action-admission-transaction.test.ts",
+        "server/services/environment-connectors/actions/__tests__/action-result-canonicalization.test.ts",
+        "server/services/environment-connectors/actions/__tests__/connector-config-endpoint.test.ts",
+        "server/services/environment-connectors/actions/__tests__/execution-lease-claim.test.ts",
+        "server/services/environment-connectors/actions/__tests__/heartbeat-clock-retention.test.ts",
+        "server/services/environment-connectors/actions/__tests__/heartbeat-event-cursor.test.ts",
+        "server/services/environment-connectors/actions/__tests__/manifest-admission-lease.test.ts",
+        "server/services/environment-connectors/actions/__tests__/start-deadline-compatibility.test.ts",
+        "server/services/environment-connectors/actions/__tests__/temporal-action-catalog.test.ts",
+        "server/services/environment-connectors/actions/__tests__/temporal-ordinary-queue.test.ts",
+        "server/services/environment-connectors/actions/__tests__/workflow-event-batch.test.ts",
+        "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/minecraft-environment-time-compiler.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/temporal-perception-context.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/temporal-plan-admission.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-action.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/events/minecraft-observed-actor-ref.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/resident-control/__tests__/companion-resident-actor-preparation.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-probe.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-situation-digest.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/pairing/bootstrap-service.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/mcp/__tests__/helix-mcp-environment-reasoning-role.test.ts",
+        "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/responses-action-admission.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/responses-action-choice-admit.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/responses-action-decision-source.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-feedback.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/temporal-plan-preflight.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/responses-action-outcome-reentry.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-feedback.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/responses-action-resident-result.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-feedback.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-resident-result.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/responses-action-result-reconcile.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-feedback.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-result-reconcile.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/responses-action-stored-progress.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-feedback.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/responses-native-navigation-reaction.ts",
+      "category": "environment_runtime",
+      "reason": "Integrated connector pairing, actor resolution, action admission and result feedback remain outside the selected file set. Omitted action/policy dependencies prevent standalone execution; no game authority is inferred.",
+      "referenced_by": [
+        "server/services/environment-connectors/temporal-plans/__tests__/native-handoff-fixture.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-account/hosted-budget-store.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/db/__tests__/local-hosted-budget-restart.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-account/managed-ai-device-link-store.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/routes/__tests__/managed-ai-device-links.test.ts",
+        "server/routes/__tests__/managed-ai-text-turn.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-account/profile-storage-store.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "server/__tests__/local-pg-mem-persistence.test.ts",
+        "server/routes/__tests__/profile-storage-recovery.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/live-source/realtime-stage-play-handoff.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/__tests__/helix.ask.runtime-goal-wake-dispatcher.test.ts",
+        "server/services/helix-ask/agent-providers/__tests__/codex-provider-realtime-context.test.ts",
+        "server/services/helix-ask/agent-providers/__tests__/realtime-conversation-context.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/runtime-goals/__tests__/runtime-goal-stage-play-projection.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/room-store.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/db/__tests__/emergency-stop-snapshot.test.ts",
+        "server/services/environment-connectors/actions/__tests__/action-admission-transaction.test.ts",
+        "server/services/environment-connectors/actions/__tests__/authority-lease-extension.test.ts",
+        "server/services/environment-connectors/actions/__tests__/emergency-stop-persistence.test.ts",
+        "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-environment-subject-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/route-harness.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/bound-room-evidence.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-probe.test.ts",
+        "server/services/shared-live-room-control/__tests__/owner-node-attachment.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/room-store/database.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/__tests__/local-pg-mem-persistence.test.ts",
+        "server/db/__tests__/temporal-persistence-reopen.test.ts",
+        "server/services/environment-connectors/actions/__tests__/action-admission-transaction.test.ts",
+        "server/services/environment-connectors/actions/__tests__/action-result-canonicalization.test.ts",
+        "server/services/environment-connectors/actions/__tests__/authority-lease-extension.test.ts",
+        "server/services/environment-connectors/actions/__tests__/emergency-stop-persistence.test.ts",
+        "server/services/environment-connectors/actions/__tests__/heartbeat-clock-retention.test.ts",
+        "server/services/environment-connectors/actions/__tests__/temporal-ordinary-queue.test.ts",
+        "server/services/environment-connectors/events/__tests__/event-stream-store.test.ts",
+        "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+        "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+        "server/services/environment-connectors/probe/__tests__/durable-broker.test.ts",
+        "server/services/environment-connectors/session/__tests__/recovery-perception.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/minecraft-environment-time-compiler.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/responses-action-resident-result.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/temporal-perception-context.test.ts",
+        "server/services/environment-connectors/temporal-plans/__tests__/temporal-successor-context.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/interpreter-configured-generation.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/interpreter-mcp-lease.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/interpreter-turn-context.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-mission-text-selection-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-text-message-route.test.ts",
+        "server/services/local-supervisor/__tests__/hosted-room-steering-access.test.ts",
+        "server/services/local-supervisor/__tests__/room-external-mission-store.test.ts",
+        "server/services/shared-live-room-control/__tests__/native-room-dispatch-store.test.ts",
+        "server/services/shared-live-room-control/__tests__/native-room-mission-selection.test.ts",
+        "server/services/shared-live-room-control/__tests__/owner-interpreter-result-disclosure.test.ts",
+        "server/services/shared-live-room-control/__tests__/owner-node-attachment.test.ts",
+        "server/services/shared-live-room-control/__tests__/owner-node-handoff-claim.test.ts",
+        "server/services/shared-live-room-control/__tests__/owner-result-disclosure-fixture.ts",
+        "server/services/shared-live-room-control/__tests__/owner-result-disclosure.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/source-link-store.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/mcp/__tests__/helix-mcp-minecraft-pending-bootstrap.test.ts",
+        "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+        "server/services/environment-connectors/probe/__tests__/durable-broker.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-local-persistence.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/context-pack.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/__tests__/situation-room.minecraft-world-event-ingest.test.ts",
+        "server/services/helix-ask/realtime-session/__tests__/context-pack.test.ts",
+        "server/services/helix-ask/runtime-goals/__tests__/runtime-goal-stage-play-projection.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/protected-room-context-invalidation.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/protected-room-snapshot-projection.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/protected-room-voice-context.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/route-boundary.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/__tests__/helix.ask.runtime-goal-wake-dispatcher.test.ts",
+        "server/services/helix-ask/agent-providers/__tests__/codex-provider-realtime-context.test.ts",
+        "server/services/helix-ask/agent-providers/__tests__/realtime-conversation-context.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/runtime-goals/__tests__/runtime-goal-stage-play-projection.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/session-registry.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/__tests__/helix.ask.runtime-goal-wake-dispatcher.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-runtime-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-visual-route.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/route-harness.ts",
+        "server/services/helix-ask/realtime-session/__tests__/provisional-response.test.ts",
+        "server/services/helix-ask/runtime-goals/__tests__/runtime-goal-stage-play-projection.test.ts",
+        "server/services/shared-live-room-control/__tests__/owner-node-handoff.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/sideband-context-sync.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/runtime-goals/__tests__/runtime-goal-stage-play-projection.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/worker-admission.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/__tests__/internet-search-intent-doc-continuation.test.ts",
+        "server/services/helix-ask/agent-providers/__tests__/codex-provider-realtime-context.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/account-policy.ts",
+      "category": "central_dispatch",
+      "reason": "Central MCP/workstation dispatch and policy implementation is not included in this selected snapshot. Imported interfaces do not constitute a complete tool server or grant capability access.",
+      "referenced_by": [
+        "server/__tests__/helix.ask.runtime-goal-wake-dispatcher.test.ts",
+        "server/routes/__tests__/agent-run-observer.test.ts",
+        "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn-runtime-approval.test.ts",
+        "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts",
+        "server/services/helix-ask/capability-lanes/__tests__/one-shot-runner.test.ts",
+        "server/services/helix-ask/runtime-goals/__tests__/runtime-goal-stage-play-projection.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/brokerage-read-registry.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/brokerage-read.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-action-control.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-action.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-command.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-durable-goal.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-probe.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-reasoning-role.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-situation-digest.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/hydrogen-gas-calculation.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/minecraft-local-lifecycle.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/shared-live-room-confirmation-integration.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/shared-live-room-confirmation.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/theory-artifact-producer-policy.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/theory-experiment-procedure-policy.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/theory-formal-verifier-policy.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/theory-independent-numerical-verifier-policy.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/theory-semantic-admitter-policy.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/bound-room-evidence.ts",
+      "category": "central_dispatch",
+      "reason": "Central MCP/workstation dispatch and policy implementation is not included in this selected snapshot. Imported interfaces do not constitute a complete tool server or grant capability access.",
+      "referenced_by": [
+        "server/services/helix-ask/agent-providers/__tests__/codex-provider-bound-room-evidence.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/bound-room-evidence.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-probe.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-situation-digest.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/physics-glyphs.ts",
+      "category": "central_dispatch",
+      "reason": "Central MCP/workstation dispatch and policy implementation is not included in this selected snapshot. Imported interfaces do not constitute a complete tool server or grant capability access.",
+      "referenced_by": [
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/hydrogen-gas-calculation.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/registry.ts",
+      "category": "central_dispatch",
+      "reason": "Central MCP/workstation dispatch and policy implementation is not included in this selected snapshot. Imported interfaces do not constitute a complete tool server or grant capability access.",
+      "referenced_by": [
+        "server/__tests__/fixtures/theory-execution-closure-terminal-fixture.ts",
+        "server/__tests__/helix.ask.gateway-capability-readiness-matrix.test.ts",
+        "server/__tests__/helix.ask.theory-context-reflection-gateway.test.ts",
+        "server/__tests__/helix.ask.theory-execution-closure-provider.test.ts",
+        "server/__tests__/research-library-enrichment-gateway.test.ts",
+        "server/__tests__/research-library-store.test.ts",
+        "server/services/helix-ask/__tests__/agent-provider-selection.test.ts",
+        "server/services/helix-ask/agent-providers/__tests__/codex-provider-native-fallback.test.ts",
+        "server/services/helix-ask/agent-providers/__tests__/provider-response-projection.test.ts",
+        "server/services/helix-ask/agent-providers/codex-native/__tests__/app-server-turn.test.ts",
+        "server/services/helix-ask/capability-lanes/__tests__/environment-reasoning-role-batch.test.ts",
+        "server/services/helix-ask/capability-lanes/__tests__/one-shot-runner.test.ts",
+        "server/services/helix-ask/runtime/__tests__/external-capability-policy.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/brokerage-read-registry.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/brokerage-read.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/hydrogen-gas-calculation.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/live-pipeline-control.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/provider-capability-contract.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/provider-parity.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/registry.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/scientific-evidence-closure-policy.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/theory-run-context-registry.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-social/friend-stream-store.ts",
+      "category": "supervisor_and_friend_runtime",
+      "reason": "Task pairing/setup or encrypted Friends state implementation is outside the selected inventory. Public call sites/tests do not supply a standalone supervisor or establish delivery into an active paired chat.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-participant-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/local-supervisor/reasoning-task-binding-store.ts",
+      "category": "supervisor_and_friend_runtime",
+      "reason": "Task pairing/setup or encrypted Friends state implementation is outside the selected inventory. Public call sites/tests do not supply a standalone supervisor or establish delivery into an active paired chat.",
+      "referenced_by": [
+        "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+        "server/routes/__tests__/agent-connections-native-pairing.test.ts",
+        "server/routes/__tests__/agent-connections.test.ts",
+        "server/routes/__tests__/pairing-rendered-workflow.test.ts",
+        "server/routes/__tests__/room-mission-owner-options.test.ts",
+        "server/services/environment-connectors/session/__tests__/preparation-error.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-mission-text-selection-route.test.ts",
+        "server/services/local-supervisor/__tests__/durable-reasoning-binding-access.test.ts",
+        "server/services/local-supervisor/__tests__/durable-steering-repository.test.ts",
+        "server/services/local-supervisor/__tests__/hosted-room-steering-access.test.ts",
+        "server/services/local-supervisor/__tests__/native-hosted-room-result-access.test.ts",
+        "server/services/local-supervisor/__tests__/pairing-onboarding-contract.test.ts",
+        "server/services/local-supervisor/__tests__/pairing-runtime-binding.test.ts",
+        "server/services/local-supervisor/__tests__/reasoning-task-binding-store.test.ts",
+        "server/services/local-supervisor/__tests__/room-mission-task-availability.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/local-supervisor/room-mission-result.ts",
+      "category": "supervisor_and_friend_runtime",
+      "reason": "Task pairing/setup or encrypted Friends state implementation is outside the selected inventory. Public call sites/tests do not supply a standalone supervisor or establish delivery into an active paired chat.",
+      "referenced_by": [
+        "server/db/__tests__/native-hosted-result-persistence.test.ts",
+        "server/db/__tests__/pairing-read-durability-cost.test.ts",
+        "server/routes/__tests__/room-result-catalog.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/mission-result-ask.test.ts",
+        "server/services/local-supervisor/__tests__/native-hosted-room-result-access.test.ts",
+        "server/services/local-supervisor/__tests__/native-hosted-room-result-fixture.ts",
+        "server/services/local-supervisor/__tests__/native-hosted-room-result.test.ts",
+        "server/services/local-supervisor/__tests__/room-mission-result.test.ts",
+        "server/services/shared-live-room-control/__tests__/native-room-result-review.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/local-supervisor/setup-contract-pairing-authorization.ts",
+      "category": "supervisor_and_friend_runtime",
+      "reason": "Task pairing/setup or encrypted Friends state implementation is outside the selected inventory. Public call sites/tests do not supply a standalone supervisor or establish delivery into an active paired chat.",
+      "referenced_by": [
+        "server/services/local-supervisor/__tests__/pairing-runtime-binding.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/local-supervisor/setup-contract-store.ts",
+      "category": "supervisor_and_friend_runtime",
+      "reason": "Task pairing/setup or encrypted Friends state implementation is outside the selected inventory. Public call sites/tests do not supply a standalone supervisor or establish delivery into an active paired chat.",
+      "referenced_by": [
+        "server/routes/__tests__/agent-connections-native-pairing.test.ts",
+        "server/routes/__tests__/helix-mcp-catalog-pagination.test.ts",
+        "server/services/environment-connectors/resident-control/__tests__/companion-resident-actor-preparation.test.ts",
+        "server/services/environment-connectors/resident-control/__tests__/companion-resident-effect-dispatcher.test.ts",
+        "server/services/environment-connectors/resident-control/__tests__/companion-resident-native-handoff.test.ts",
+        "server/services/environment-connectors/resident-control/__tests__/companion-resident-native-mailbox.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/physics-glyphs/client-transport.ts",
+      "category": "research_and_artifact_runtime",
+      "reason": "Research/artifact service implementation is outside the existing selection. Source references do not supply an operating service, paid allowance or scientific result.",
+      "referenced_by": [
+        "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/durable-hosted-room-snapshots.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/hosted-room-minecraft-context.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/minecraft-player-release-proof.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/native-reviewed-build-verification.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/environment-connectors/probe/__tests__/durable-broker.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/native-source-pairing-broker.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/routes/__tests__/environment-connector-platform.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/native-source-review-proof.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/routes/__tests__/helix-shared-live-room-transports.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/private-source-ingress-grant.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/routes/__tests__/environment-connector-platform.test.ts",
+        "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/room-minecraft-player-releases.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/shared-live-room-control/service.ts",
+      "category": "live_room_runtime",
+      "reason": "Integrated room storage, source admission, consent, protected context and live transport are omitted. The preview cannot establish a connected room, GPT Live session, valid player release or current source grant.",
+      "referenced_by": [
+        "server/mcp/__tests__/helix-mcp-brokerage-resident-bootstrap.test.ts",
+        "server/mcp/__tests__/helix-mcp-companion-custody-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-companion-follow-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-companion-mining-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-companion-presence-evidence.test.ts",
+        "server/mcp/__tests__/helix-mcp-environment-durable-goal.test.ts",
+        "server/mcp/__tests__/helix-mcp-environment-monitor.test.ts",
+        "server/mcp/__tests__/helix-mcp-environment-reasoning-role.test.ts",
+        "server/mcp/__tests__/helix-mcp-minecraft-action.test.ts",
+        "server/mcp/__tests__/helix-mcp-minecraft-local-lifecycle.test.ts",
+        "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+        "server/mcp/__tests__/helix-mcp-room-floor.test.ts",
+        "server/routes/__tests__/helix-shared-live-room-transports.test.ts",
+        "server/routes/__tests__/hosted-room-interpreter-status.test.ts",
+        "server/routes/__tests__/hosted-room-native-conversation-integration.test.ts",
+        "server/routes/__tests__/hosted-room-result-disclosure-integration.test.ts",
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+        "server/services/helix-ask/workstation-tool-gateway/__tests__/shared-live-room-confirmation.test.ts",
+        "server/services/shared-live-room-control/__tests__/owner-interpreter-result-disclosure.test.ts",
+        "server/services/shared-live-room-control/__tests__/shared-room-report-reader.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/solar-research/solar-reasoning.ts",
+      "category": "research_and_artifact_runtime",
+      "reason": "Research/artifact service implementation is outside the existing selection. Source references do not supply an operating service, paid allowance or scientific result.",
+      "referenced_by": [
+        "server/__tests__/discord-interactions.test.ts"
+      ]
+    },
+    {
+      "path": "server/services/theory/casimir-theory-execution-state-store.ts",
+      "category": "research_and_artifact_runtime",
+      "reason": "Research/artifact service implementation is outside the existing selection. Source references do not supply an operating service, paid allowance or scientific result.",
+      "referenced_by": [
+        "server/services/theory/__tests__/casimir-independent-numerical-verifier-job-service.spec.ts",
+        "server/services/theory/__tests__/casimir-theory-execution-server-composition.spec.ts",
+        "server/services/theory/__tests__/casimir-theory-execution-state-store.spec.ts"
+      ]
+    },
+    {
+      "path": "shared/helix-minecraft-player-release-intent.ts",
+      "category": "shared_contracts_and_helpers",
+      "reason": "These newly referenced contracts/helpers are not in the existing selected source inventories. Their exact dependency is disclosed; the selected previews remain non-standalone. No source rights or physics/runtime acceptance is claimed for the omitted bytes.",
+      "referenced_by": [
+        "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts"
+      ]
+    },
+    {
+      "path": "shared/personal-mcp-p1-scopes.ts",
+      "category": "shared_contracts_and_helpers",
+      "reason": "These newly referenced contracts/helpers are not in the existing selected source inventories. Their exact dependency is disclosed; the selected previews remain non-standalone. No source rights or physics/runtime acceptance is claimed for the omitted bytes.",
+      "referenced_by": [
+        "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts"
+      ]
+    },
+    {
+      "path": "shared/physics-glyphs/ask-context.ts",
+      "category": "shared_contracts_and_helpers",
+      "reason": "These newly referenced contracts/helpers are not in the existing selected source inventories. Their exact dependency is disclosed; the selected previews remain non-standalone. No source rights or physics/runtime acceptance is claimed for the omitted bytes.",
+      "referenced_by": [
+        "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts"
+      ]
+    },
+    {
+      "path": "shared/physics-glyphs/scenario-example.ts",
+      "category": "shared_contracts_and_helpers",
+      "reason": "These newly referenced contracts/helpers are not in the existing selected source inventories. Their exact dependency is disclosed; the selected previews remain non-standalone. No source rights or physics/runtime acceptance is claimed for the omitted bytes.",
+      "referenced_by": [
+        "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts"
+      ]
+    },
+    {
+      "path": "shared/physics-glyphs/workspace.ts",
+      "category": "shared_contracts_and_helpers",
+      "reason": "These newly referenced contracts/helpers are not in the existing selected source inventories. Their exact dependency is disclosed; the selected previews remain non-standalone. No source rights or physics/runtime acceptance is claimed for the omitted bytes.",
+      "referenced_by": [
+        "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts"
+      ]
+    }
+  ],
+  "limits": [
+    "No transitive dependency completeness or standalone-build claim.",
+    "Source publication, final source freeze, installed acceptance and existing native/research evidence holds remain open.",
+    "No additional omitted code has been silently copied into a public source proposal."
+  ]
+}

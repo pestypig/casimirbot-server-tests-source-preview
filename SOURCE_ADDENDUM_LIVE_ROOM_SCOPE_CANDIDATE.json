@@ -1,0 +1,34 @@
+{
+  "schema": "casimirbot.live_room_scope_candidate.v1",
+  "observed_at": "2026-11-15T02:10:38.857176+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Exact dirty-source hashes; not a clean committed freeze.",
+  "files": [
+    {
+      "path": "server/__tests__/stage-play-live-source-current-state.test.ts",
+      "canonical_sha256": "8a9d1bcbc4289839e4ff375f6d3a3cf748749ee2ae3fdc2ea9502f096f89e15c",
+      "export_sha256": "e46788d84b83d36cb340cdc3b8444724ca752808555d4816b68f04bbd93993ec",
+      "previous_export_sha256": "3a729451b76daada793ca06ea14cd91ce5d007f95fc5658637ef17120c581cf1",
+      "transformation": "CRLF to LF only",
+      "bytes": 20678
+    }
+  ],
+  "scope": "Room-scoped visual quality queries admit evidence only when its original captured frame matches the exact room and source. Optional voice artifact refs are normalized to strings before the held-callout boundary. Two cross-room regression cases preserve original-room and thread-only reads.",
+  "qualification": {
+    "related_tests": 19,
+    "new_regressions_reproduced": 2,
+    "reviewed_production_diagnostics": 0,
+    "full_dependency_typecheck": "still fails",
+    "remaining_dependency_diagnostics": 53
+  },
+  "rights_review": "Bounded changes to existing first-party implementation and synthetic tests. No third-party source, personal data or live credentials.",
+  "dependencies": "The added getVisualFrame import already exists in the selected visual-snapshot-store source. No new packages or remote providers; the source preview is not a standalone application.",
+  "limits": [
+    "Synthetic source evidence, not installed or attended GPT Live acceptance.",
+    "No new room consent, source access or game action is granted.",
+    "Source freeze, publication approval and coordinated release remain pending."
+  ],
+  "published": false,
+  "source_frozen": false
+}

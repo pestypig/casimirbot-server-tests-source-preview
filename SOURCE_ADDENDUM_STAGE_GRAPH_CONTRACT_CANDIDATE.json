@@ -1,0 +1,35 @@
+{
+  "schema": "casimirbot.stage_graph_contract_candidate.v1",
+  "observed_at": "2026-11-15T02:16:28.150687+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Exact dirty-source hashes; not a clean committed freeze.",
+  "files": [
+    {
+      "path": "server/__tests__/stage-play-output-lane-reducer.test.ts",
+      "canonical_sha256": "94479e53047cdffc35473e8db45f90ad5e52b1a98d974a6161ba5e9e42dceb66",
+      "export_sha256": "872a237b2eff1af20c8f3a06b896817a268b051ceeee0d9e5221be1549ce8d60",
+      "previous_export_sha256": "9d771a0fd50225a7aea60b20ad49821bd56ed71874ce407fb42cc99da54e3981",
+      "transformation": "CRLF to LF only",
+      "bytes": 19839
+    }
+  ],
+  "scope": "Align the graph contract with blocked goal-update data trays and the two prediction reference kinds already consumed by the output reducer. Keep the completed-checkpoint requirement explicit for the voice-output edge.",
+  "qualification": {
+    "related_tests": 41,
+    "contract_regressions_reproduced": 3,
+    "new_lane_checks": 2,
+    "reviewed_production_diagnostics": 0,
+    "full_dependency_typecheck": "still fails",
+    "remaining_dependency_diagnostics": 47
+  },
+  "rights_review": "Bounded first-party contract, guard and synthetic test changes to already selected source; no new imports, third-party source, personal data or credentials.",
+  "dependencies": "Existing graph builders, validators and output reducer; no new packages or provider calls. The previews are source review artifacts, not standalone applications.",
+  "limits": [
+    "Contract and local reducer evidence, not installed panel or GPT Live acceptance.",
+    "Blocked remains blocked; prediction lanes remain nonterminal and cannot write checkpoint-only outputs. No consent or action authority is added.",
+    "Source freeze, publication approval and coordinated release remain pending."
+  ],
+  "published": false,
+  "source_frozen": false
+}

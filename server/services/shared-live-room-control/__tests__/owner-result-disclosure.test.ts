@@ -23,6 +23,14 @@ it("records one explicitly approved report against the current claim without nes
   expect(f.transaction).toHaveBeenCalledWith(expect.any(Function), { requireLocalSnapshot: true, snapshotTables: ["helix_room_task_disclosures"] });
 });
 
+it("accepts an opted-in ordinary owner with the same signed disclosure proof", async () => {
+  const f = await fixture();
+  f.principal.accountContext.account_policy!.account_type = "user";
+  expect(await f.service.disclose(f.principal, f.request())).toMatchObject({
+    room_disclosure_recorded: true, room_presentation_confirmed: false,
+  });
+});
+
 it.each(["text", "hash", "status", "claim", "room", "signature", "approval"])("rejects a tampered %s proof before storing", async kind => {
   const f = await fixture(), body = f.request();
   if (kind === "text") body.report.result_text = "Different report.";
@@ -43,12 +51,13 @@ it("binds the distinct disclosure domain and rejects a changed authority", async
   expect(verifyOwnerResultDisclosure(f.authority, body, f.clock.value)).toBe(false);
 });
 
-it.each(["guest", "scope", "expired", "user", "consent", "node"])("rejects unavailable %s authority", async kind => {
+it.each(["guest", "scope", "expired", "no-room-policy", "locked", "consent", "node"])("rejects unavailable %s authority", async kind => {
   const f = await fixture(), body = f.request();
   if (kind === "guest") f.principal.accountProfileId = "guest";
   if (kind === "scope") f.principal.scopes = new Set(["helix.rooms.read"]);
   if (kind === "expired") f.clock.value += 61000;
-  if (kind === "user") f.principal.accountContext.account_policy!.account_type = "user";
+  if (kind === "no-room-policy") f.principal.accountContext.account_policy!.feature_flags = [];
+  if (kind === "locked") f.principal.accountContext.account_policy!.locked_features.push("shared_realtime_rooms");
   if (kind === "consent") f.valid.capture = false;
   if (kind === "node") await f.attachments.operate(f.principal, f.reserve(crypto.generateKeyPairSync("ed25519"), 1));
   await expect(f.service.disclose(f.principal, body)).rejects.toThrow(); expect(await rows(f)).toEqual([]);

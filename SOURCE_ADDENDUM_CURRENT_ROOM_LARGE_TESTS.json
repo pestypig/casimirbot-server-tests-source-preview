@@ -1,0 +1,242 @@
+{
+  "observed_at": "2026-11-15T06:29:39.827223+00:00",
+  "status": "reviewed unpublished non-standalone proposal",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "scope": "Three room transport, signed source-ingress and native-connection tests. Exact source/world reviews, separately released player audiences, consent/expiry invalidation, passive context, and optional-scope recovery are exercised with synthetic accounts and mocked transports.",
+  "rights_review": "First-party fixtures; cryptographic keys generated in tests. Owner-specific world names replaced only in public exports. No runtime credentials, player authentication, private acceptance artifacts or third-party content are exported. Existing notices retained.",
+  "validation": {
+    "passed": 164,
+    "failed": 0,
+    "skipped": 0,
+    "results": "current-room-large-results.json",
+    "scope": "Local mocked/in-memory unit and route tests with test auth/runtime policy bypass and external database disabled. Generated RSA certificates are fixtures, not Mojang online authentication evidence. No installed client, model call, game action or attended session."
+  },
+  "new_imports": [
+    {
+      "path": "server/routes/__tests__/helix-shared-live-room-transports.test.ts",
+      "import": "node:crypto",
+      "kind": "external_or_alias"
+    },
+    {
+      "path": "server/routes/__tests__/helix-shared-live-room-transports.test.ts",
+      "import": "@shared/helix-environment-action",
+      "dependency": "shared/helix-environment-action.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "494d171fb0e8f0e6bca40472d3c4427a56512967743d8a6f022e4728b4d40bb2"
+    },
+    {
+      "path": "server/routes/__tests__/helix-shared-live-room-transports.test.ts",
+      "import": "../../services/shared-live-room-control/native-source-review-proof",
+      "dependency": "server/services/shared-live-room-control/native-source-review-proof.ts",
+      "selected_in": [],
+      "sha256": "a6a9ba68769e5d3f1e20b3f64bbeaac2a2a45805d9bc2308316513c5723ab57b"
+    },
+    {
+      "path": "server/routes/__tests__/helix-shared-live-room-transports.test.ts",
+      "import": "../../services/shared-live-room-control/owner-node-proof",
+      "dependency": "server/services/shared-live-room-control/owner-node-proof.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "37b3cc2ec3f9c4a925efa216dfb18be098b307a748dbf27dfa017ee4410cc595"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "node:path",
+      "kind": "external_or_alias"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../shared-live-room-control/minecraft-player-release-proof",
+      "dependency": "server/services/shared-live-room-control/minecraft-player-release-proof.ts",
+      "selected_in": [],
+      "sha256": "6dd04f24b0b11c35ef2b50d9b294598d887cb5305c14d231e90c8e2bc2fe6819"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "@shared/helix-minecraft-player-release-intent",
+      "dependency": "shared/helix-minecraft-player-release-intent.ts",
+      "selected_in": [],
+      "sha256": "ad54bf27b4a193fcf7c9ee088229cc2bf91ce787e0d8a983f225e82a3dd27768"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../../routes/agi.realtime-room/connector-pairing-routes",
+      "dependency": "server/routes/agi.realtime-room/connector-pairing-routes.ts",
+      "selected_in": [],
+      "sha256": "9104d20b7fec2519ae9bb70bf6807f3e18c8062b9683f332d006c69cc701d6da"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../situation-room/environment-state-snapshot-window",
+      "dependency": "server/services/situation-room/environment-state-snapshot-window.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "8f0c58c0eb890bf5fce8b29584a63a9f36c555af7c737e9e7498b71267e88122"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../realtime-session/protected-room-snapshot-projection",
+      "dependency": "server/services/helix-ask/realtime-session/protected-room-snapshot-projection.ts",
+      "selected_in": [],
+      "sha256": "4e6b7fa203cc692f3c3f53d1df725f02e80226005e15d6ce84db0af168618c20"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../realtime-session/protected-room-voice-context",
+      "dependency": "server/services/helix-ask/realtime-session/protected-room-voice-context.ts",
+      "selected_in": [],
+      "sha256": "bcd9a4acdaea42e00093c4e6af57082b78f15c178a243423b69a190114585223"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../realtime-session/session-registry",
+      "dependency": "server/services/helix-ask/realtime-session/session-registry.ts",
+      "selected_in": [],
+      "sha256": "789ae81350ba032cf8c75e64490da3991061e2c2beb32a132c7951a4ce1ac02a"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../realtime-session/sideband-context-sync",
+      "dependency": "server/services/helix-ask/realtime-session/sideband-context-sync.ts",
+      "selected_in": [],
+      "sha256": "acc3a2dd5a5995cf24ef0353080b0332e7dd42bef27089bfe1d26deea68b2177"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../realtime-session/protected-room-context-invalidation",
+      "dependency": "server/services/helix-ask/realtime-session/protected-room-context-invalidation.ts",
+      "selected_in": [],
+      "sha256": "2c970eec2a05ca3c05db7ab9ffffa3167ed3c1f0156ec5c38f1097a281d1e355"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../realtime-session/route-boundary",
+      "dependency": "server/services/helix-ask/realtime-session/route-boundary.ts",
+      "selected_in": [],
+      "sha256": "97a05606dbd4e72a2369767425d5cff8c473dd167a86ced6b470f45a7a6a63a0"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../live-source/realtime-stage-play-handoff",
+      "dependency": "server/services/helix-ask/live-source/realtime-stage-play-handoff.ts",
+      "selected_in": [],
+      "sha256": "2d50916c72a93d8bbbf305a686b694eab5b9a8f4778c1225b77dbc016d982ab5"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../agent-providers/realtime-conversation-context",
+      "dependency": "server/services/helix-ask/agent-providers/realtime-conversation-context.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "1dba5c3af9fe15ea1b749345d2eadaaaf81cd3adaecc271ada874066a45753a3"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../runtime-registry",
+      "dependency": "server/services/helix-ask/realtime-room/runtime-registry.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "5b7983b79f12aa3ed3e7f73f83f77971b01036e111189f1138a01ee37d9aae39"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../shared-live-room-control/durable-hosted-room-snapshots",
+      "dependency": "server/services/shared-live-room-control/durable-hosted-room-snapshots.ts",
+      "selected_in": [],
+      "sha256": "c49c546a0a150c73390b7a8d1605fecd9ef1e62a117f9357a4ca1c9488147a6e"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../shared-live-room-control/hosted-room-minecraft-context",
+      "dependency": "server/services/shared-live-room-control/hosted-room-minecraft-context.ts",
+      "selected_in": [],
+      "sha256": "cb3ab3d50a535eab6c94e1af3762119194f706a15a4195da5273f1fa78f0ec7b"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../shared-live-room-control/room-minecraft-player-releases",
+      "dependency": "server/services/shared-live-room-control/room-minecraft-player-releases.ts",
+      "selected_in": [],
+      "sha256": "19c32fd1b43258ca0b2febe01ace4b32e85fbf5c419aba5d0baf6a945a60cb90"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../shared-live-room-control/service",
+      "dependency": "server/services/shared-live-room-control/service.ts",
+      "selected_in": [],
+      "sha256": "f1e9d9a460311d3c5f25f64f4b967fdb4f9c05a704de54400d3f130889cfb201"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../shared-live-room-control/private-source-ingress-grant",
+      "dependency": "server/services/shared-live-room-control/private-source-ingress-grant.ts",
+      "selected_in": [],
+      "sha256": "a37bf6a23867e82c64570a682e6ecb8603808ff9377e239f88f863c7bd178f2d"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "import": "../../../environment-connectors/pairing/bootstrap-service",
+      "dependency": "server/services/environment-connectors/pairing/bootstrap-service.ts",
+      "selected_in": [],
+      "sha256": "a8f61495a8dc2c408f6982bc8c5ad321beed8be27aadae9f5daa7f667693ae3d"
+    }
+  ],
+  "new_omitted_dependencies": [
+    "server/routes/agi.realtime-room/connector-pairing-routes.ts",
+    "server/services/environment-connectors/pairing/bootstrap-service.ts",
+    "server/services/helix-ask/live-source/realtime-stage-play-handoff.ts",
+    "server/services/helix-ask/realtime-session/protected-room-context-invalidation.ts",
+    "server/services/helix-ask/realtime-session/protected-room-snapshot-projection.ts",
+    "server/services/helix-ask/realtime-session/protected-room-voice-context.ts",
+    "server/services/helix-ask/realtime-session/route-boundary.ts",
+    "server/services/helix-ask/realtime-session/session-registry.ts",
+    "server/services/helix-ask/realtime-session/sideband-context-sync.ts",
+    "server/services/shared-live-room-control/durable-hosted-room-snapshots.ts",
+    "server/services/shared-live-room-control/hosted-room-minecraft-context.ts",
+    "server/services/shared-live-room-control/minecraft-player-release-proof.ts",
+    "server/services/shared-live-room-control/native-source-review-proof.ts",
+    "server/services/shared-live-room-control/private-source-ingress-grant.ts",
+    "server/services/shared-live-room-control/room-minecraft-player-releases.ts",
+    "server/services/shared-live-room-control/service.ts",
+    "shared/helix-minecraft-player-release-intent.ts"
+  ],
+  "files": [
+    {
+      "path": "server/routes/__tests__/helix-shared-live-room-transports.test.ts",
+      "canonical_sha256": "3ff5eebb1d31a4a5a41219a42ba63694fbe47df2cea69a08f01f1e2ab1122ad7",
+      "export_sha256": "d190f763e097b4575437d502983c087f36530ab6e2003cd8cc18a093c35d758a",
+      "previous_export_sha256": "297fd153125043a10489e09d25a89f3de10f6a3d9d0fee007b6ca2d6e1d7ec26",
+      "transformation": "CRLF to LF; 5 private world-name literals consistently replaced by a synthetic fixture world",
+      "synthetic_world_occurrences": 5
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-ingress-route.test.ts",
+      "canonical_sha256": "67a155f3ea79aaca4b014d5f5b9aca8188b16f6e3dddbb6df1d030691a50c32a",
+      "export_sha256": "665ea64539a6ab50a05eb238c3f5772a4a5476b96af637dbed92d4241aee5b50",
+      "previous_export_sha256": "e8de1e7e79a84f9fcd3111f7c131b9fe865bea1b53aeb28b1dfddef8487038cc",
+      "transformation": "CRLF to LF; 5 private world-name literals consistently replaced by a synthetic fixture world",
+      "synthetic_world_occurrences": 5
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/native-room-connection.test.ts",
+      "canonical_sha256": "132b8d32846216d19943a634d099ba103fb6a8426d10315099f4f0efee858d5f",
+      "export_sha256": "2b443d32fb715836e942c756870a64e4a11546cde3f051b480b94a7b6d7d83c9",
+      "previous_export_sha256": "ece72228b5c3df28b611f1a7b582e87b9460d7c9197f5f09c789f7475903c56d",
+      "transformation": "CRLF to LF; 3 private world-name literals consistently replaced by a synthetic fixture world",
+      "synthetic_world_occurrences": 3
+    }
+  ],
+  "limits": [
+    "New first-party dependency imports remain explicit omissions pending separate review; this is not a standalone runnable test package.",
+    "Historical private mining-evidence integrity hold remains unchanged.",
+    "Source freeze, replacement installed qualification, attended handoff and public release remain open."
+  ]
+}

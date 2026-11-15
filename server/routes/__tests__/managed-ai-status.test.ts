@@ -133,6 +133,7 @@ describe("managed AI status boundary", () => {
     app.use("/api/managed-ai", createManagedAiStatusRouter({
       deviceLinksEnabled: () => true,
       deviceStore: { verifyStatus }, usageStore: { usageForProfile },
+      minimumTextReservationMicros: 1_368,
     }));
     const response = await request(app).get("/api/managed-ai/native/status")
       .set("Authorization", `Bearer cbma_${"a".repeat(43)}`)
@@ -143,7 +144,8 @@ describe("managed AI status boundary", () => {
       seller_provider_calls_enabled: false, reason: "offer_not_admitted",
       allowance_preview: { payer: "casimirbot_managed", plan_tier: "ai_5",
         source_kind: "subscription", processor_mode: "test",
-        state: "active", remaining_micros: 800_000 },
+        state: "active", remaining_micros: 800_000,
+        minimum_text_reservation_micros: 1_368 },
     });
     expect(usageForProfile).toHaveBeenCalledWith("profile:owner");
     expect(JSON.stringify(response.body)).not.toContain("profile:owner");
@@ -183,5 +185,41 @@ describe("managed AI status boundary", () => {
       source_kind: "developer", plan_tier: null,
       processor_mode: "unknown", remaining_micros: 100_000,
     });
+  });
+
+  it("previews one active paid term beside a paused term but not two active terms", async () => {
+    const active = {
+      termId: "term:current", sourceKind: "subscription" as const,
+      planTier: "ai_5" as const, processorLivemode: false,
+      state: "active" as const, periodStartsAt: "2029-01-01T00:00:00.000Z",
+      periodEndsAt: "2029-02-01T00:00:00.000Z", budgetMicros: 100_000,
+      committedMicros: 1_368, remainingMicros: 98_632,
+      observedEstimateMicros: 0, observedInputTokens: 0,
+      observedOutputTokens: 0, observedRequests: 0,
+      pendingRequests: 0, uncertainRequests: 0,
+    };
+    const paused = { ...active, termId: "term:old", state: "paused" as const };
+    let terms = [paused, active];
+    const app = express();
+    app.use("/api/managed-ai", createManagedAiStatusRouter({
+      deviceLinksEnabled: () => true,
+      deviceStore: { verifyStatus: async () => ({
+        grantId: "grant:owner", profileId: "profile:owner",
+        expiresAt: "2029-02-01T00:00:00.000Z",
+      }) },
+      usageStore: { usageForProfile: async () => terms },
+      preferredSourceKind: "subscription", minimumTextReservationMicros: 1_368,
+    }));
+    const read = () => request(app).get("/api/managed-ai/native/status")
+      .set("Authorization", `Bearer cbma_${"a".repeat(43)}`)
+      .set("X-Casimir-Proof-Signed-At", now.toISOString())
+      .set("X-Casimir-Proof-Nonce", "nonce")
+      .set("X-Casimir-Proof-Signature", "signature").expect(200);
+    expect((await read()).body.allowance_preview).toMatchObject({
+      source_kind: "subscription", state: "active", remaining_micros: 98_632,
+      minimum_text_reservation_micros: 1_368,
+    });
+    terms = [active, { ...active, termId: "term:second" }];
+    expect((await read()).body.allowance_preview).toBeUndefined();
   });
 });

@@ -1,0 +1,454 @@
+{
+  "observed_at": "2026-11-15T06:33:58.318225+00:00",
+  "status": "reviewed unpublished non-standalone proposal",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "scope": "14 remaining environment/temporal tests: finite bootstrap pairing, exact player-audience release, durable probe results, passive server facts, bounded provider budgets, source freshness and historical result reentry. Optional native replays remain explicitly opt-in.",
+  "rights_review": "First-party tests with generated keys, mock network responses and synthetic identities. One bootstrap test replaces owner paths/world names and corresponding path hashes in the public proposal only. No private runtime evidence or credentials exported. Existing notices retained.",
+  "validation": {
+    "passed": 221,
+    "failed": 0,
+    "skipped": 5,
+    "initial_results": "current-environment-remaining-results.json",
+    "initial_passed": 220,
+    "initial_failed": 1,
+    "retry_results": "current-environment-persistence-retry-results.json",
+    "retry_scope": "Only the persistence case rerun with 15-second timeout; initial 5-second timeout preserved. Canonical source unchanged.",
+    "scope": "Local mocked/in-memory tests and native fixture compilation; five opt-in process/Java/adapter replay cases remain skipped. No model, player sign-in, game or attended acceptance."
+  },
+  "synthetic_fixture_verification": {
+    "receipt": "current-environment-public-world-fixture.json",
+    "source_function_sha256": "a37bf6a23867e82c64570a682e6ecb8603808ff9377e239f88f863c7bd178f2d",
+    "scope": "Execute the exact parsed first-party path identity function in an isolated VM with node path/crypto; verify both old golden hashes, synthetic replacement hashes, case/separator normalization and different game directory separation. No module side effects or authority changes."
+  },
+  "new_imports": [
+    {
+      "path": "server/db/__tests__/temporal-process-phase.test.ts",
+      "import": "@shared/helix-environment-time",
+      "dependency": "shared/helix-environment-time.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "26e4df1c3e515924487885c23894556575c8eb456db085af39c1c4145d4d0a32"
+    },
+    {
+      "path": "server/db/__tests__/temporal-process-phase.test.ts",
+      "import": "../migrations/082_environment_temporal_frontiers",
+      "dependency": "server/db/migrations/082_environment_temporal_frontiers.ts",
+      "selected_in": [],
+      "sha256": "bdbd53d2c70dbbfdd5808f86b3bdb29f133d1e40376099e63eb0e78f5b26efe3"
+    },
+    {
+      "path": "server/db/__tests__/temporal-process-phase.test.ts",
+      "import": "../migrations/083_environment_temporal_plan_admissions",
+      "dependency": "server/db/migrations/083_environment_temporal_plan_admissions.ts",
+      "selected_in": [],
+      "sha256": "66cc64ff32b62d94dc70bec7897c26ac20cf07ec110054ba85aad6b67169a06d"
+    },
+    {
+      "path": "server/db/__tests__/temporal-process-phase.test.ts",
+      "import": "../migrations/085_environment_temporal_checkpoint_association",
+      "dependency": "server/db/migrations/085_environment_temporal_checkpoint_association.ts",
+      "selected_in": [],
+      "sha256": "03a52236df6b919ccd61dcfdbe2a6e6885c9aa6c4c5e7d26456c1f1190c3ca27"
+    },
+    {
+      "path": "server/db/__tests__/temporal-process-phase.test.ts",
+      "import": "../migrations/086_environment_temporal_resident_action",
+      "dependency": "server/db/migrations/086_environment_temporal_resident_action.ts",
+      "selected_in": [],
+      "sha256": "1dafdbc4cea02aa5bd0268848ce884adae75b4b90f52c2a973df619cf48639bc"
+    },
+    {
+      "path": "server/db/__tests__/temporal-process-phase.test.ts",
+      "import": "../migrations/133_responses_decision_source_snapshot",
+      "dependency": "server/db/migrations/133_responses_decision_source_snapshot.ts",
+      "selected_in": [],
+      "sha256": "0f3ba4c2fd6e96c2d79852d99d9766bd4847182d0e209470bcaf81f8bf6678eb"
+    },
+    {
+      "path": "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+      "import": "../../temporal-plans/responses-action-choice-admit",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-choice-admit.ts",
+      "selected_in": [],
+      "sha256": "f21f624ca451511d4cbc335d87323a48527df3c435e7159a9fa6a604aab6f562"
+    },
+    {
+      "path": "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+      "import": "../../temporal-plans/responses-action-resident-result",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-resident-result.ts",
+      "selected_in": [],
+      "sha256": "c0a7e5523e3d54f333a428a4cb8551e515b2e0b54bbe1cdac15623ec060f97eb"
+    },
+    {
+      "path": "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+      "import": "../../temporal-plans/responses-action-actor",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-actor.ts",
+      "selected_in": [],
+      "sha256": "1b0a8eac9ad1b9d978f9232b48e008c775ebbb74f66ffeae3a233a392e08e241"
+    },
+    {
+      "path": "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+      "import": "@shared/helix-environment-action-choice",
+      "dependency": "shared/helix-environment-action-choice.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "d7f1f139cd2c3a4e1145fc9e73d712b6819e2f3bf417c302ea80d1afcce1e131"
+    },
+    {
+      "path": "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+      "import": "../../../helix-ask/realtime-room/room-store/database",
+      "dependency": "server/services/helix-ask/realtime-room/room-store/database.ts",
+      "selected_in": [],
+      "sha256": "342f8dcff2a5325080f2b5db6fd3e162382a90f43b0def7a3bbd02fd306ed959"
+    },
+    {
+      "path": "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+      "import": "../../../helix-ask/realtime-room/source-link-store",
+      "dependency": "server/services/helix-ask/realtime-room/source-link-store.ts",
+      "selected_in": [],
+      "sha256": "25cecb3e1f7c664ebd6617d0653b7e8ca65f7d5fa2fb87525cf6fd8601cf9dc2"
+    },
+    {
+      "path": "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+      "import": "../../../shared-live-room-control/private-source-ingress-grant",
+      "dependency": "server/services/shared-live-room-control/private-source-ingress-grant.ts",
+      "selected_in": [],
+      "sha256": "a37bf6a23867e82c64570a682e6ecb8603808ff9377e239f88f863c7bd178f2d"
+    },
+    {
+      "path": "server/services/environment-connectors/probe/__tests__/durable-broker.test.ts",
+      "import": "@shared/helix-native-reviewed-build-plan",
+      "dependency": "shared/helix-native-reviewed-build-plan.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "20b97febac849a37825946c08dbf16153af7ff7ea9e5738d9570f6f25b7ba28c"
+    },
+    {
+      "path": "server/services/environment-connectors/probe/__tests__/durable-broker.test.ts",
+      "import": "../../../shared-live-room-control/native-reviewed-build-verification",
+      "dependency": "server/services/shared-live-room-control/native-reviewed-build-verification.ts",
+      "selected_in": [],
+      "sha256": "f0b5215e243e0b9ba0554fe0ad150e1d5955d3d6d7267ac4eff02ecc3c9b9c46"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/native-handoff-fixture.test.ts",
+      "import": "@shared/helix-minecraft-player-capabilities",
+      "dependency": "shared/helix-minecraft-player-capabilities.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "f3acb6f34379a25da2b630b3b027f648d62e0798909e096cdda28022d4fd303a"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/native-handoff-fixture.test.ts",
+      "import": "../responses-native-navigation-reaction",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-native-navigation-reaction.ts",
+      "selected_in": [],
+      "sha256": "f302c74d4498b07cfcbaf65207c63413e2ffce1053fdf64f889dbef4a18f4bf3"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-feedback.test.ts",
+      "import": "../responses-action-outcome-reentry",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-outcome-reentry.ts",
+      "selected_in": [],
+      "sha256": "9d55f3eb924c26c741027385e33416aeb9f3ba256b81f8c27ed0295cdbc54e97"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "@shared/helix-environment-action-choice",
+      "dependency": "shared/helix-environment-action-choice.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "d7f1f139cd2c3a4e1145fc9e73d712b6819e2f3bf417c302ea80d1afcce1e131"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "@shared/helix-environment-action",
+      "dependency": "shared/helix-environment-action.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "494d171fb0e8f0e6bca40472d3c4427a56512967743d8a6f022e4728b4d40bb2"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../responses-action-outcome-reentry",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-outcome-reentry.ts",
+      "selected_in": [],
+      "sha256": "9d55f3eb924c26c741027385e33416aeb9f3ba256b81f8c27ed0295cdbc54e97"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../responses-action-stored-progress",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-stored-progress.ts",
+      "selected_in": [],
+      "sha256": "2e25cf225e278f954aa06cd2d8eee8b418b3126a667eaac98ba9ca71e41774f7"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../responses-action-decision-snapshot",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-decision-snapshot.ts",
+      "selected_in": [],
+      "sha256": "21c8d6e74e054c591a282cd2932ca365c82efb6771fa58150ee8ae5e0fff2399"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../responses-action-actor",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-actor.ts",
+      "selected_in": [],
+      "sha256": "1b0a8eac9ad1b9d978f9232b48e008c775ebbb74f66ffeae3a233a392e08e241"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../responses-action-admission",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-admission.ts",
+      "selected_in": [],
+      "sha256": "b908c28029f3cc5df369343ef960da6cff0e96440d1dded229676114beb7459e"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../responses-action-decision-source",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-decision-source.ts",
+      "selected_in": [],
+      "sha256": "969bedc6f08fe952876f9621552f12f645b60e0b028f40d2a53ea911b4c945e5"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../responses-action-result-reconcile",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-result-reconcile.ts",
+      "selected_in": [],
+      "sha256": "6e1ff52b8bce381060e4773b1ecb59ebed75c0a3d8a48e0a6c3b988ba5f001d2"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../responses-action-resident-result",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-resident-result.ts",
+      "selected_in": [],
+      "sha256": "c0a7e5523e3d54f333a428a4cb8551e515b2e0b54bbe1cdac15623ec060f97eb"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "import": "../../actions/action-broker",
+      "dependency": "server/services/environment-connectors/actions/action-broker.ts",
+      "selected_in": [],
+      "sha256": "330883ea54af78f941dc20c15409241c2778e27f4b1e1015fb5f4d57cc8fd54a"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts",
+      "import": "node:fs",
+      "kind": "external_or_alias"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts",
+      "import": "../responses-native-navigation-reaction",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-native-navigation-reaction.ts",
+      "selected_in": [],
+      "sha256": "f302c74d4498b07cfcbaf65207c63413e2ffce1053fdf64f889dbef4a18f4bf3"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts",
+      "import": "../minecraft-environment-time-compiler",
+      "dependency": "server/services/environment-connectors/temporal-plans/minecraft-environment-time-compiler.ts",
+      "selected_in": [],
+      "sha256": "b0304edd53c6e579755325c5070d9ea4345db496ec76bbe04f84a4d039927ffe"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts",
+      "import": "@shared/helix-minecraft-player-capabilities",
+      "dependency": "shared/helix-minecraft-player-capabilities.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "f3acb6f34379a25da2b630b3b027f648d62e0798909e096cdda28022d4fd303a"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-resident-result.test.ts",
+      "import": "@shared/helix-environment-time",
+      "dependency": "shared/helix-environment-time.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "26e4df1c3e515924487885c23894556575c8eb456db085af39c1c4145d4d0a32"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-resident-result.test.ts",
+      "import": "../responses-action-actor",
+      "dependency": "server/services/environment-connectors/temporal-plans/responses-action-actor.ts",
+      "selected_in": [],
+      "sha256": "1b0a8eac9ad1b9d978f9232b48e008c775ebbb74f66ffeae3a233a392e08e241"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-resident-result.test.ts",
+      "import": "@shared/helix-environment-action-choice",
+      "dependency": "shared/helix-environment-action-choice.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "d7f1f139cd2c3a4e1145fc9e73d712b6819e2f3bf417c302ea80d1afcce1e131"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-probe.test.ts",
+      "import": "../../../environment-connectors/events/minecraft-observed-actor-ref",
+      "dependency": "server/services/environment-connectors/events/minecraft-observed-actor-ref.ts",
+      "selected_in": [],
+      "sha256": "0e40c9b0d77036e14a4b39bce61c5872bfc45a9fbea2eb6dcd8082237f05e500"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-situation-digest.test.ts",
+      "import": "../../../environment-connectors/events/minecraft-observed-actor-ref",
+      "dependency": "server/services/environment-connectors/events/minecraft-observed-actor-ref.ts",
+      "selected_in": [],
+      "sha256": "0e40c9b0d77036e14a4b39bce61c5872bfc45a9fbea2eb6dcd8082237f05e500"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-situation-digest.test.ts",
+      "import": "../bound-room-evidence",
+      "dependency": "server/services/helix-ask/workstation-tool-gateway/bound-room-evidence.ts",
+      "selected_in": [],
+      "sha256": "504c338ec1c6f213f510ae019ff1c82df65711f7aedf13ed51d156980a31948b"
+    }
+  ],
+  "new_omitted_dependencies": [
+    "server/db/migrations/082_environment_temporal_frontiers.ts",
+    "server/db/migrations/083_environment_temporal_plan_admissions.ts",
+    "server/db/migrations/085_environment_temporal_checkpoint_association.ts",
+    "server/db/migrations/086_environment_temporal_resident_action.ts",
+    "server/db/migrations/133_responses_decision_source_snapshot.ts",
+    "server/services/environment-connectors/actions/action-broker.ts",
+    "server/services/environment-connectors/events/minecraft-observed-actor-ref.ts",
+    "server/services/environment-connectors/temporal-plans/minecraft-environment-time-compiler.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-actor.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-admission.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-choice-admit.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-decision-snapshot.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-decision-source.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-outcome-reentry.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-resident-result.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-result-reconcile.ts",
+    "server/services/environment-connectors/temporal-plans/responses-action-stored-progress.ts",
+    "server/services/environment-connectors/temporal-plans/responses-native-navigation-reaction.ts",
+    "server/services/helix-ask/realtime-room/room-store/database.ts",
+    "server/services/helix-ask/realtime-room/source-link-store.ts",
+    "server/services/helix-ask/workstation-tool-gateway/bound-room-evidence.ts",
+    "server/services/shared-live-room-control/native-reviewed-build-verification.ts",
+    "server/services/shared-live-room-control/private-source-ingress-grant.ts"
+  ],
+  "explicit_fixture_file_dependencies": [
+    {
+      "path": "docs/evidence/eh-g8-environment-spatial-navigation-v1/nav1c-selected-player-capture-fixture.json",
+      "publicly_selected": false,
+      "sha256": "e37064c2cede8ccc391f9d41fc46e55ffcdcbfcc824ea82df34e73936adc75f3",
+      "scope": "Referenced private fixture; not exported or certified as public content."
+    }
+  ],
+  "files": [
+    {
+      "path": "server/db/__tests__/temporal-process-phase.test.ts",
+      "canonical_sha256": "f32d2b0723c5a96858d468bd5dc73114794bc2655cd4b3720b75230afe903359",
+      "export_sha256": "f32d2b0723c5a96858d468bd5dc73114794bc2655cd4b3720b75230afe903359",
+      "previous_export_sha256": "96777184c5ebbc2e0a223a46487209268f570dbda4318a24479116a80062c17f",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/events/__tests__/native-temporal-publication.test.ts",
+      "canonical_sha256": "fea8ab3c9ad5487eef8437c692ed22825795a702b07f8a6dd60d63e7d230155d",
+      "export_sha256": "fea8ab3c9ad5487eef8437c692ed22825795a702b07f8a6dd60d63e7d230155d",
+      "previous_export_sha256": "fa65b0d07527ddb56aff175a40302bad76276c6478b319fda6a211fef801f765",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/live-mail/__tests__/minecraft-situation-digest-mail-bridge.test.ts",
+      "canonical_sha256": "c074b5977cfe2c79377c2f16c7f711aefae263d5e3e3ca5fe1bc509ec259b67f",
+      "export_sha256": "d8ab28e4044cdb04fa423ebcc64fd01a5f6c52af4a38d53078055f3df60ac061",
+      "previous_export_sha256": "21078275cc177556e5cbdae9b97a47276eefc7f72a43e1c73901b5c6a8fb7241",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/pairing/__tests__/bootstrap-service.test.ts",
+      "canonical_sha256": "0735fed6b3c3a21f02fa6f4520cd2b74cd241adbb20702af05094d59a6280383",
+      "export_sha256": "fa007c1687f7cc0bbd078fe1baa8adc66e4bd9615eb19ab210f3a6cf26ff95fb",
+      "previous_export_sha256": "775a434c4f16edd93e9302b76b74f572f3c0aad490ce6175147642eb58b726c2",
+      "transformation": "CRLF to LF; two private path prefixes and seven world-name occurrences replaced consistently; two path-identity golden hashes recalculated and verified using the exact parsed production function."
+    },
+    {
+      "path": "server/services/environment-connectors/probe/__tests__/durable-broker.test.ts",
+      "canonical_sha256": "268021cdf577e31c3e7ce938a5eeef85178eab0d73eb49a186eee44efee69fc3",
+      "export_sha256": "268021cdf577e31c3e7ce938a5eeef85178eab0d73eb49a186eee44efee69fc3",
+      "previous_export_sha256": "a365d18ed7d7a3fab6a396f251cdd81e36674fb951b871aba95a01ae0e541fae",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/environment-time-ledger.test.ts",
+      "canonical_sha256": "49f127cdf513151bb7aa7c2c538f8e63282f54bbd13108592bfbc11add3e8306",
+      "export_sha256": "49f127cdf513151bb7aa7c2c538f8e63282f54bbd13108592bfbc11add3e8306",
+      "previous_export_sha256": "5fafdd1f0de463f6a41b53c20cceec5a5a925f1b87ad228b5c00558e4bc770a8",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/native-handoff-fixture.test.ts",
+      "canonical_sha256": "07514a0d6c51b53bd9c477e4c4040040888b0e165113a4d286c0d0b581b6cb11",
+      "export_sha256": "07514a0d6c51b53bd9c477e4c4040040888b0e165113a4d286c0d0b581b6cb11",
+      "previous_export_sha256": "6cee8dffc94cac2e8ca06628b5460ffba4f948a743d0fad82bc588142ae7fe8f",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-broker-transport.test.ts",
+      "canonical_sha256": "e264e9af69d43cb2f27e9713f64f8481e3a43ee9bf1de1baaa18aa45639252fe",
+      "export_sha256": "e264e9af69d43cb2f27e9713f64f8481e3a43ee9bf1de1baaa18aa45639252fe",
+      "previous_export_sha256": "5c6a85fa62f70f614dfd1efa19743881e098886d906e776cf672f92e315956b9",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-feedback.test.ts",
+      "canonical_sha256": "2a474a06f3718899c47d86ae6bdbb6d350d994f4bdbd6eadea8e6a00094b6653",
+      "export_sha256": "2a474a06f3718899c47d86ae6bdbb6d350d994f4bdbd6eadea8e6a00094b6653",
+      "previous_export_sha256": "1433bf5ab9cce0e4230b98ad33fc9949919a442f634e6a2565c266c4c438e037",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-historical-checkpoint.test.ts",
+      "canonical_sha256": "5eea50da61a6f37dcebe348baa6c89556be8e10c10f4b7188ce0e9f6b8e671ce",
+      "export_sha256": "5eea50da61a6f37dcebe348baa6c89556be8e10c10f4b7188ce0e9f6b8e671ce",
+      "previous_export_sha256": "0d8ef0c59e6813c754a44c38c09d67625385dd50dc599d910b2a5e72f6da70f8",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-preflight.test.ts",
+      "canonical_sha256": "6690431dff87e999becf68184e5d62aee0facd5cef270252b767a91d09da370b",
+      "export_sha256": "6690431dff87e999becf68184e5d62aee0facd5cef270252b767a91d09da370b",
+      "previous_export_sha256": "1e70fc8b12a64e5eed830bce0f9e7675453ddf6b466f5044d96906725ace22be",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-resident-result.test.ts",
+      "canonical_sha256": "18208089fc37bf981a0b0d3dd7d866a1240033486bc2f67da3b768f6a9f94149",
+      "export_sha256": "18208089fc37bf981a0b0d3dd7d866a1240033486bc2f67da3b768f6a9f94149",
+      "previous_export_sha256": "e38bf9951c9e078b2227d970fd6cccaf1ef4d80f837294cb8013ee9084780d45",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-probe.test.ts",
+      "canonical_sha256": "b817bd37751fa7ead388298dd42434a000e1d73a7bf54fe406f1a94994342577",
+      "export_sha256": "b817bd37751fa7ead388298dd42434a000e1d73a7bf54fe406f1a94994342577",
+      "previous_export_sha256": "40752dca3ce9d764726b4a5dcb259ab6330e9ee0796e564788ff1791e693d18e",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-situation-digest.test.ts",
+      "canonical_sha256": "480abf973f35a51f920fc1b04060956318a60ae0acb789d66dc8ace40da6f436",
+      "export_sha256": "480abf973f35a51f920fc1b04060956318a60ae0acb789d66dc8ace40da6f436",
+      "previous_export_sha256": "2cbbd3a55d882e30c7352cb78dd92942e1b3e370c2899c66e9858dd58f394859",
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "limits": [
+    "Explicit omitted source/fixture dependencies and generated minecraft build replay artifacts mean this is not a standalone runnable package.",
+    "Skipped native integration/process cases are not passed; local mock provider rates are test values, not current commercial rates.",
+    "Historical private mining-evidence hold remains unchanged. Source freeze, installed qualification and public release remain open."
+  ]
+}

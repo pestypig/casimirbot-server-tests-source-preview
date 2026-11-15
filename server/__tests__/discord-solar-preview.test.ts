@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mayShareStarWatcherPreview, runDiscordSolarPreview } from "../services/discord/discord-solar-preview";
 import { createSdoLivePreviewService } from "../services/solar-research/sdo-live-preview";
 
@@ -14,15 +14,11 @@ function previewService(lastModified = new Date(now).toUTCString()) {
 }
 
 describe("Discord Star Watcher solar preview disclosure", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
-  it("uses an exact server-side profile allowlist for user accounts", () => {
-    vi.stubEnv("DISCORD_SOLAR_PREVIEW_ALLOWED_PROFILE_IDS", "profile-1, profile-2");
+  it("uses the same panel policy for linked user and developer accounts", () => {
     expect(mayShareStarWatcherPreview("user", "profile-1")).toBe(true);
     expect(mayShareStarWatcherPreview("user", "profile-2")).toBe(true);
-    expect(mayShareStarWatcherPreview("user", "profile-3")).toBe(false);
-    expect(mayShareStarWatcherPreview("user", "profile-1-extra")).toBe(false);
-    expect(mayShareStarWatcherPreview("user", "", () => true)).toBe(false);
+    expect(mayShareStarWatcherPreview("developer", "profile-1")).toBe(true);
+    expect(mayShareStarWatcherPreview("user", "")).toBe(false);
     expect(mayShareStarWatcherPreview(null, "profile-1")).toBe(false);
   });
 
@@ -34,7 +30,7 @@ describe("Discord Star Watcher solar preview disclosure", () => {
     expect(await runDiscordSolarPreview({ profileId: "profile-1", channel: "bad" },
       { readAccountType, preview })).toMatchObject({ ok: false, error: "solar_preview_channel_unsupported" });
     expect(await runDiscordSolarPreview({ profileId: "profile-1", channel: "aia193" },
-      { readAccountType, privateProfileAllowed: () => false, preview }))
+      { readAccountType: async () => null, preview }))
       .toMatchObject({ ok: false, error: "solar_preview_account_policy_blocked" });
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -51,28 +47,26 @@ describe("Discord Star Watcher solar preview disclosure", () => {
     expect(result.content).toContain("not a verified observation time or science result");
   });
 
-  it("admits only an exact linked private-preview profile without promoting its user account", async () => {
+  it("admits a linked ordinary user without a separate profile allowlist", async () => {
     const { preview } = previewService();
-    const options = { readAccountType: async () => "user" as const,
-      privateProfileAllowed: (id: string) => id === "profile-1", preview };
+    const options = { readAccountType: async () => "user" as const, preview };
     const allowed = await runDiscordSolarPreview({ profileId: "profile-1", channel: "aia193" }, options);
     expect(allowed.ok).toBe(true);
     if (allowed.ok) expect(allowed.file.bytes).toEqual(imageBytes);
     expect(await runDiscordSolarPreview({ profileId: "profile-2", channel: "aia193" }, options))
-      .toMatchObject({ ok: false, error: "solar_preview_account_policy_blocked" });
+      .toMatchObject({ ok: true });
   });
 
-  it("does not share a fetched frame after the private-preview grant is removed", async () => {
+  it("does not share a fetched frame after the linked account is removed", async () => {
     const { preview } = previewService();
     let reads = 0;
     expect(await runDiscordSolarPreview({ profileId: "profile-1", channel: "aia193" }, {
-      readAccountType: async () => "user",
-      privateProfileAllowed: () => ++reads === 1,
+      readAccountType: async () => ++reads === 1 ? "user" : null,
       preview,
     })).toMatchObject({ ok: false, error: "solar_preview_account_policy_blocked" });
   });
 
-  it("rejects a stale frame and a profile whose developer access was revoked during retrieval", async () => {
+  it("rejects a stale frame but preserves preview access across developer-to-user transition", async () => {
     const stale = previewService(new Date(now - 2 * 60 * 60_000).toUTCString());
     expect(await runDiscordSolarPreview({ profileId: "profile-1", channel: "aia193" },
       { readAccountType: async () => "developer", preview: stale.preview }))
@@ -82,6 +76,6 @@ describe("Discord Star Watcher solar preview disclosure", () => {
     const accountTypes: Array<"developer" | "user"> = ["developer", "user"];
     expect(await runDiscordSolarPreview({ profileId: "profile-1", channel: "aia193" },
       { readAccountType: async () => accountTypes.shift() ?? "user", preview: fresh.preview }))
-      .toMatchObject({ ok: false, error: "solar_preview_account_policy_blocked" });
+      .toMatchObject({ ok: true });
   });
 });

@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { discordRouter } from "../routes/discord";
 import { registerHelixDiscordCommands } from "../services/discord/discord-command-registry";
+import { SolarReasoningStore } from "../services/solar-research/solar-reasoning";
 import {
   listDiscordInteractionReceipts,
   resetDiscordInteractionReceipts,
@@ -111,6 +112,8 @@ describe("Discord interactions endpoint", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
+    delete process.env.CASIMIR_SOLAR_REASONING_ENABLED;
     delete process.env.DISCORD_SOLAR_APPLICATION_ID;
     delete process.env.DISCORD_SOLAR_TICK_TOKEN;
     delete process.env.DISCORD_BOT_TOKEN;
@@ -206,8 +209,14 @@ describe("Discord interactions endpoint", () => {
       name: "action",
       choices: [
         { name: "on", value: "on" },
+        { name: "daily", value: "daily" },
+        { name: "live", value: "live" },
+        { name: "both", value: "both" },
         { name: "off", value: "off" },
         { name: "status", value: "status" },
+        { name: "preview", value: "preview" },
+        { name: "explain-on", value: "explain-on" },
+        { name: "explain-off", value: "explain-off" },
       ],
     });
   });
@@ -259,6 +268,35 @@ describe("Discord interactions endpoint", () => {
     })).expect(200);
     expect(allowed.body.data.content).toContain("Daily NASA SDO updates are on");
     expect(allowed.body.data.flags).toBe(64);
+  });
+
+  it("rejects an unprivileged reel preview before deferring or rendering", async () => {
+    const app = createApp();
+    const signed = signing.sign({
+      ...baseInteraction({ name: "solarupdate", options: [{ type: 3, name: "action", value: "preview" }] }),
+      member: { user: { id: "discord-user-1" }, permissions: "0" },
+    });
+    const reply = await postSigned(app, signed).expect(200);
+    expect(reply.body.data.content).toContain("Manage Server permission");
+    expect(reply.body.data.flags).toBe(64);
+    expect(listDiscordFollowupRecords()).toEqual([]);
+  });
+
+  it("requires a signed administrator opt-in for platform explanations and keeps opt-out available", async () => {
+    const configure=vi.spyOn(SolarReasoningStore.prototype,"optInChannel").mockResolvedValue();
+    const app=createApp();
+    const command=(action:string,permissions="32")=>signing.sign({...baseInteraction({name:"solarupdate",options:[{type:3,name:"action",value:action}]}),member:{user:{id:"discord-user-1"},permissions}});
+    const denied=await postSigned(app,command("explain-on","0")).expect(200);
+    expect(denied.body.data.content).toContain("Manage Server permission");expect(configure).not.toHaveBeenCalled();
+    const disabled=await postSigned(app,command("explain-on")).expect(200);
+    expect(disabled.body.data.content).toContain("not enabled");expect(configure).not.toHaveBeenCalled();
+    process.env.CASIMIR_SOLAR_REASONING_ENABLED="1";
+    const enabled=await postSigned(app,command("explain-on")).expect(200);
+    expect(enabled.body.data.content).toContain("Subscriber token allowances are not charged");
+    expect(configure).toHaveBeenLastCalledWith("app-1","guild-1","channel-1",true);
+    delete process.env.CASIMIR_SOLAR_REASONING_ENABLED;
+    await postSigned(app,command("explain-off")).expect(200);
+    expect(configure).toHaveBeenLastCalledWith("app-1","guild-1","channel-1",false);
   });
 
   it("keeps the scheduled solar tick behind its dedicated bearer token", async () => {
@@ -344,7 +382,7 @@ describe("Discord interactions endpoint", () => {
     const app = createApp();
     const reply = await request(app)
       .post("/api/discord/session/complete-link")
-      .send({ code: "ANYCODE", profile_id: "forged-profile" })
+      .send({ code: "ANYCODE" })
       .expect(401);
     expect(reply.body.error).toBe("casimir_account_session_required");
   });

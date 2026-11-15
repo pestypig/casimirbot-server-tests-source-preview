@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { chooseResponsesBaseline, createResponsesBaselineMenu } from
   "../responses-baseline-shadow";
+import { buildResponsesActionProviderRequest } from
+  "@shared/helix-responses-action-provider-request";
 
 const snapshot = () => ({ game_tick: 120,
   actor: { position: { x: 2, y: 64, z: -4 }, health: 20,
@@ -62,6 +64,35 @@ describe("Responses baseline shadow choice", () => {
     expect(result).toMatchObject({ status: "proposed", choice_id: "walk_forward",
       action_performed: false, execution_authority: false });
     expect(JSON.stringify(result)).not.toContain("forward square appears safe");
+  });
+
+  it("asks the provider for bounded rationale codes and returns safe shape diagnostics", async () => {
+    const currentMenu = menu()!;
+    const request = buildResponsesActionProviderRequest({ model: currentMenu.model,
+      observation_summary: currentMenu.observation_summary,
+      candidates: currentMenu.candidates });
+    expect(request.text.format.schema.properties.rationale_code).toEqual({
+      type: "string", pattern: "^[a-z_]{1,64}$",
+    });
+    const providerReply = (choice: unknown) => new Response(JSON.stringify({
+      object: "response", status: "completed", id: "resp_invalid_shape",
+      output: [{ type: "message", role: "assistant", status: "completed",
+        content: [{ type: "output_text", text: JSON.stringify(choice) }] }],
+    }), { status: 200 });
+    for (const [choice, reason] of [
+      [{ choice_id: "walk_forward" }, "choice_fields_invalid"],
+      [{ choice_id: "walk_forward", rationale_code: "x".repeat(161) },
+        "choice_rationale_too_long"],
+      [{ choice_id: "walk_forward", rationale_code: "safe", secret: "private" },
+        "choice_extra_fields"],
+    ] as const) {
+      const result = await chooseResponsesBaseline({ menu: currentMenu,
+        decisionId: "decision:shape", verifyCurrent: vi.fn(async () => true),
+        transport: vi.fn(async () => providerReply(choice)) });
+      expect(result).toMatchObject({ status: "rejected", reason,
+        action_performed: false, execution_authority: false });
+      expect(JSON.stringify(result)).not.toContain("private");
+    }
   });
 
   it("will not call the provider or keep a choice after binding or goal drift", async () => {

@@ -1,0 +1,512 @@
+{
+  "observed_at": "2026-11-15T06:49:15.448313+00:00",
+  "status": "reviewed unpublished non-standalone proposal",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "scope": "30 selected platform tests: finite pairing recovery and transport trust, public catalog discovery, separate device text/voice consent, mocked billing cancellation and cost limits, ordinary-account solar retention, passive live context, verified client glyph acknowledgement, and bounded public research context.",
+  "rights_review": "First-party tests; mocked provider, billing and HTTP services, generated keys, synthetic accounts and authorities. Local research inputs and public links are fixture data, not new scientific or provider acceptance. Public-context matching remains a route hypothesis rather than proof. Existing fixture IDs and notices are retained. New dependencies will stay explicit until separately reviewed. No additional owner paths/world names found.",
+  "validation": {
+    "passed": 473,
+    "failed": 0,
+    "skipped": 0,
+    "results": "current-platform-remaining-reconciled-results.json",
+    "receipt": "public-context-catalog-growth-final-review-tests.json",
+    "scope": "Local mocked/in-memory account, billing, provider, catalog and research tests; test auth/runtime policy bypass and external database disabled. No live charge, sign-in, hosted model, installed app or attended game acceptance."
+  },
+  "correction_review": "public-context-catalog-growth-correction-review.json",
+  "validation_method": "28 unchanged suites plus two corrected suites from the 114-test follow-up; initial failures retained.",
+  "new_imports": [
+    {
+      "path": "server/__tests__/discord-interactions.test.ts",
+      "import": "../services/solar-research/solar-reasoning",
+      "dependency": "server/services/solar-research/solar-reasoning.ts",
+      "selected_in": [],
+      "sha256": "b92837d7f68a1037940e08ed6ddfd3cc7ce7b4482bee378d3d561e7637ea1217"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+      "import": "@shared/personal-mcp-p1-scopes",
+      "dependency": "shared/personal-mcp-p1-scopes.ts",
+      "selected_in": [],
+      "sha256": "cee0ec92ac138369e9f4ecd615326067375bbe44598dd23f0e4cc8bf2964fc88"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+      "import": "@shared/contracts/helix-agent-api.v1",
+      "dependency": "shared/contracts/helix-agent-api.v1.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "eeced6cd0f33d5b6fdfcc6bb8fd31ce563f98cf8f027b86d4fe3401ad0987ee5"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+      "import": "../../services/local-supervisor/local-supervisor-coordination",
+      "dependency": "server/services/local-supervisor/local-supervisor-coordination.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "8b2effb9599b6f010aed4e68cef6630d32451b2e6eccedd59217a3c8267e48d3"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+      "import": "../../services/local-supervisor/reasoning-task-binding-store",
+      "dependency": "server/services/local-supervisor/reasoning-task-binding-store.ts",
+      "selected_in": [],
+      "sha256": "e9a362e4cb7c276ae22bf486d2d1029f23bf8a9c13546273be159c1c76c3b420"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+      "import": "../../services/shared-live-room-control/service",
+      "dependency": "server/services/shared-live-room-control/service.ts",
+      "selected_in": [],
+      "sha256": "f1e9d9a460311d3c5f25f64f4b967fdb4f9c05a704de54400d3f130889cfb201"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-public-ui-catalog.test.ts",
+      "import": "@shared/helix-public-ui-affordance",
+      "dependency": "shared/helix-public-ui-affordance.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "f13dfd86b52970e6ae57250aa4f3db9e01042998eeb8957745a007a7c1f6b6b8"
+    },
+    {
+      "path": "server/middleware/__tests__/rate-limit.connector-path.test.ts",
+      "import": "express",
+      "kind": "external_or_alias"
+    },
+    {
+      "path": "server/middleware/__tests__/rate-limit.connector-path.test.ts",
+      "import": "supertest",
+      "kind": "external_or_alias"
+    },
+    {
+      "path": "server/routes/__tests__/agent-connections-native-pairing.test.ts",
+      "import": "../../services/local-supervisor/setup-contract-store",
+      "dependency": "server/services/local-supervisor/setup-contract-store.ts",
+      "selected_in": [],
+      "sha256": "bd57bc63fbffe48315dbcd192f34fea68e55846ff0836e742eb08b4ef77b858e"
+    },
+    {
+      "path": "server/routes/__tests__/helix-mcp-catalog-pagination.test.ts",
+      "import": "@shared/desktop-mcp-tunnel-transition",
+      "dependency": "shared/desktop-mcp-tunnel-transition.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "6471ac0746ec90a1c700d970605d1814be34b08f3f89c6270e0dae2e69c9080f"
+    },
+    {
+      "path": "server/routes/__tests__/helix-mcp-catalog-pagination.test.ts",
+      "import": "../../auth/helix-desktop-mcp-identity",
+      "dependency": "server/auth/helix-desktop-mcp-identity.ts",
+      "selected_in": [],
+      "sha256": "c2e1945c0a2c2141aa8e0e70c306a1c47fbd8706cd78a0ce3d58eff7e0589102"
+    },
+    {
+      "path": "server/routes/__tests__/helix-mcp-catalog-pagination.test.ts",
+      "import": "../../mcp/helix-mcp-server",
+      "dependency": "server/mcp/helix-mcp-server.ts",
+      "selected_in": [],
+      "sha256": "97511f73145d70140e9ff6965ffb01f05e222d977cbefbd573bc3bd05153d5fb"
+    },
+    {
+      "path": "server/routes/__tests__/helix-mcp-catalog-pagination.test.ts",
+      "import": "../../services/local-supervisor/setup-contract-store",
+      "dependency": "server/services/local-supervisor/setup-contract-store.ts",
+      "selected_in": [],
+      "sha256": "bd57bc63fbffe48315dbcd192f34fea68e55846ff0836e742eb08b4ef77b858e"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-device-links.test.ts",
+      "import": "../../db/migrations/195_managed_ai_device_voice_consent",
+      "dependency": "server/db/migrations/195_managed_ai_device_voice_consent.ts",
+      "selected_in": [],
+      "sha256": "bd5954410e7e79ff68fc4de3876b1418aaed61943fb86cfc6bd437f5d3df715e"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-text-turn.test.ts",
+      "import": "../../db/migrations/125_managed_ai_device_links",
+      "dependency": "server/db/migrations/125_managed_ai_device_links.ts",
+      "selected_in": [],
+      "sha256": "03ab90a9f1c23331c1e77aedd74528dc368d2663e78f743fb03616e71c58c487"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-text-turn.test.ts",
+      "import": "../../db/migrations/130_managed_ai_device_text_consent",
+      "dependency": "server/db/migrations/130_managed_ai_device_text_consent.ts",
+      "selected_in": [],
+      "sha256": "3525b0c84575084607e3e2a3cbd3376ac5683f049d9b6132f409ee9812739e11"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-text-turn.test.ts",
+      "import": "../../db/migrations/195_managed_ai_device_voice_consent",
+      "dependency": "server/db/migrations/195_managed_ai_device_voice_consent.ts",
+      "selected_in": [],
+      "sha256": "bd5954410e7e79ff68fc4de3876b1418aaed61943fb86cfc6bd437f5d3df715e"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-text-turn.test.ts",
+      "import": "../../db/migrations/155_managed_ai_seller_budget_epochs",
+      "dependency": "server/db/migrations/155_managed_ai_seller_budget_epochs.ts",
+      "selected_in": [],
+      "sha256": "85fec5885f8d7fe7f267fd267c8b3ad10bfb8e6285e7ba8bdf5b550334734237"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-text-turn.test.ts",
+      "import": "../../services/helix-account/managed-ai-device-link-store",
+      "dependency": "server/services/helix-account/managed-ai-device-link-store.ts",
+      "selected_in": [],
+      "sha256": "10706c5e05e94fcb5b3132a3a2ce75870e6b6eb4883d7573e5afcb96f51e3e95"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-text-turn.test.ts",
+      "import": "@shared/managed-ai-device-link",
+      "dependency": "shared/managed-ai-device-link.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "5f327b475c537d64bd9c4fc6e5db95839a2324c205b1dc1299d958c89738c98e"
+    },
+    {
+      "path": "server/routes/__tests__/realtime-texture-pack-harness.test.ts",
+      "import": "../../services/realtime-texture-pack/attended-fal-session",
+      "dependency": "server/services/realtime-texture-pack/attended-fal-session.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "9203b6b02c252ad1b34fb2e96091138211080c9d857b3a5c70f2267784088f87"
+    },
+    {
+      "path": "server/services/discord/__tests__/discord-stream-selection.test.ts",
+      "import": "@shared/discord-stream-selection",
+      "dependency": "shared/discord-stream-selection.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "d3a33cbf390102be9de279c6e8c536938adcdb9142feaa23b932360e23e31593"
+    },
+    {
+      "path": "server/services/discord/__tests__/discord-stream-selection.test.ts",
+      "import": "@shared/contracts/helix-shared-live-room-agent.v1",
+      "dependency": "shared/contracts/helix-shared-live-room-agent.v1.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "c8d7c67efbb545af29e0c7ca28f2986a5371e2516cd60ddaed6a1fdcaf15ae96"
+    },
+    {
+      "path": "server/services/essence/__tests__/solar-hek-response-shape.test.ts",
+      "import": "node:crypto",
+      "kind": "external_or_alias"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/__tests__/codex-provider-realtime-context.test.ts",
+      "import": "../../tool-call-admission",
+      "dependency": "server/services/helix-ask/tool-call-admission.ts",
+      "selected_in": [],
+      "sha256": "a9a5537a4b4afefbded72c2feafae1bcbae7915dbb328dbf06125534091b41f5"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/__tests__/codex-provider-realtime-context.test.ts",
+      "import": "../../realtime-session/worker-admission",
+      "dependency": "server/services/helix-ask/realtime-session/worker-admission.ts",
+      "selected_in": [],
+      "sha256": "6230ca0d316b6d82e0b83dd5796ac8d3e20f41af872d09ca72b50e0e3e40547e"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/__tests__/realtime-conversation-context.test.ts",
+      "import": "../../../situation-room/live-answer-environment-store",
+      "dependency": "server/services/situation-room/live-answer-environment-store.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "7006d7d240a64c629c67f774b1fc14c7c2170d1347bde0ded3d416dffe83349c"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts",
+      "import": "../../../../physics-glyphs/client-transport",
+      "dependency": "server/services/physics-glyphs/client-transport.ts",
+      "selected_in": [],
+      "sha256": "62ae745372dd699b097b23764714d3c909bd5288fbb9a765e570b22b02acb68f"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts",
+      "import": "@shared/physics-glyphs/workspace",
+      "dependency": "shared/physics-glyphs/workspace.ts",
+      "selected_in": [],
+      "sha256": "e7e3312b04988e16b82cc47627d18fe5772290834375727c08e3d9e89b176eaf"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts",
+      "import": "@shared/physics-glyphs/scenario-example",
+      "dependency": "shared/physics-glyphs/scenario-example.ts",
+      "selected_in": [],
+      "sha256": "b0d640a1ddba96e34c6c2aa01be212b2bea123e43dde2dd9a91db3ba2a72b409"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts",
+      "import": "@shared/physics-glyphs/ask-context",
+      "dependency": "shared/physics-glyphs/ask-context.ts",
+      "selected_in": [],
+      "sha256": "615b2f8ff75314b714a598e5247a2cc49d02b726dc77b6307b4a2142ae1c4cc3"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/__tests__/context-pack.test.ts",
+      "import": "../../../situation-room/live-answer-environment-store",
+      "dependency": "server/services/situation-room/live-answer-environment-store.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "7006d7d240a64c629c67f774b1fc14c7c2170d1347bde0ded3d416dffe83349c"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/route.test.ts",
+      "import": "../../../runtime/runtime-memory-governor",
+      "dependency": "server/services/runtime/runtime-memory-governor.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "7df6d1041347f913855320b319b2d1a684c887cb358fa81907fb18579078b61c"
+    }
+  ],
+  "new_omitted_dependencies": [
+    "server/auth/helix-desktop-mcp-identity.ts",
+    "server/db/migrations/125_managed_ai_device_links.ts",
+    "server/db/migrations/130_managed_ai_device_text_consent.ts",
+    "server/db/migrations/155_managed_ai_seller_budget_epochs.ts",
+    "server/db/migrations/195_managed_ai_device_voice_consent.ts",
+    "server/mcp/helix-mcp-server.ts",
+    "server/services/helix-account/managed-ai-device-link-store.ts",
+    "server/services/helix-ask/realtime-session/worker-admission.ts",
+    "server/services/helix-ask/tool-call-admission.ts",
+    "server/services/local-supervisor/reasoning-task-binding-store.ts",
+    "server/services/local-supervisor/setup-contract-store.ts",
+    "server/services/physics-glyphs/client-transport.ts",
+    "server/services/shared-live-room-control/service.ts",
+    "server/services/solar-research/solar-reasoning.ts",
+    "shared/personal-mcp-p1-scopes.ts",
+    "shared/physics-glyphs/ask-context.ts",
+    "shared/physics-glyphs/scenario-example.ts",
+    "shared/physics-glyphs/workspace.ts"
+  ],
+  "files": [
+    {
+      "path": "server/__tests__/discord-interactions.test.ts",
+      "canonical_sha256": "f31927482a6fda0fe7e7b7380e3cd2f142816a5ab7d536895737973a8850578d",
+      "export_sha256": "f31927482a6fda0fe7e7b7380e3cd2f142816a5ab7d536895737973a8850578d",
+      "previous_export_sha256": "8b614971e6c4607fdf14ff9d1d20a09083ebb1f1fb102f1c2bc5db42f98e6af0",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/discord-solar-preview.test.ts",
+      "canonical_sha256": "e0ecac214b6ee67cdee884526f367323e587582f67cf93b200aab15c415d9814",
+      "export_sha256": "e0ecac214b6ee67cdee884526f367323e587582f67cf93b200aab15c415d9814",
+      "previous_export_sha256": "00f32ac7dd67eb6b2855a52db938d0f7ba0f1979535e2260f107340adf736c70",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/helix.ask.gateway-capability-readiness-matrix.test.ts",
+      "canonical_sha256": "06f26aa279a7253dc3de0ab76b56e73ed5ff8e218f2527ed635b26b8350465cf",
+      "export_sha256": "06f26aa279a7253dc3de0ab76b56e73ed5ff8e218f2527ed635b26b8350465cf",
+      "previous_export_sha256": "81f3f9ef32d2a9aa81ef7cb24f708fe30cdb943fca005314f1455f377d5c3441",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+      "canonical_sha256": "4239579435ef26dbc59cbc1061b2e281fbe9a2a30253cfb8f2366da986cd0537",
+      "export_sha256": "8146faa53132f7d4855bb9ab307bd46ddfd6388064d60ba525f6d04a0286df01",
+      "previous_export_sha256": "1c65e4909fc2beb3e9c4b59c4461841a595925f1c1e3c6165fed292304f280ad",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-private-clock.test.ts",
+      "canonical_sha256": "37d1deb6e5da8150e1aa6beab8570630f7a43704749a1ad728423fa57ea6daeb",
+      "export_sha256": "37d1deb6e5da8150e1aa6beab8570630f7a43704749a1ad728423fa57ea6daeb",
+      "previous_export_sha256": "212604f2fc6dbaeee3477296ce8f6f5c7eca917c8d77368474c05d06ac2497a2",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-public-ui-catalog.test.ts",
+      "canonical_sha256": "e3fa4282d6aa84a5f3aef8cf7c530e07040bbaf9ec24d84330565feee5bbc856",
+      "export_sha256": "b7941e59cd0d9c33312077e7d9db4c52f7f7363afa5d10bc386294af53575727",
+      "previous_export_sha256": "0726497afbbe9bcd96c1b33a387ab0d3aef9adb8dfa9bd0cb7cbe8c1d0d3ed87",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/middleware/__tests__/rate-limit.connector-path.test.ts",
+      "canonical_sha256": "0014ff9805fda96066d1cbdc0489e555ee0f3ee7992fd1663070b50f571d5632",
+      "export_sha256": "0014ff9805fda96066d1cbdc0489e555ee0f3ee7992fd1663070b50f571d5632",
+      "previous_export_sha256": "d83f3a6468ef3e1565f3e8edcb8c730e6a5764b8bbf0fcf23663c7a5315da820",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/agent-connections-native-pairing.test.ts",
+      "canonical_sha256": "4ad60b7ec3ad1b68ddb2de55c2967dae26da43469c97b1e664de2acf38f64a83",
+      "export_sha256": "4ad60b7ec3ad1b68ddb2de55c2967dae26da43469c97b1e664de2acf38f64a83",
+      "previous_export_sha256": "2ce32557715b9aea73b1ddefd4fb2959374a29ca7f111083f05137ab609a9108",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/agent-connections.test.ts",
+      "canonical_sha256": "a1c0d47d3b1ee5c3f1e2375939836affe4fb38e8153d1f315d1ac618de808565",
+      "export_sha256": "be93f9f70ae224a25bdc8d556c0c36ba8f0662828684a40a17699b5dfc930fef",
+      "previous_export_sha256": "e7ae4263d004ac81b2b1d2197baa1c3992f461434cb04cffaa9277a763dd73e0",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/helix-mcp-catalog-pagination.test.ts",
+      "canonical_sha256": "238657e4a14dc749ee305eb8d16666a2fd0cfeddf0e327eabae43cf384f15d5f",
+      "export_sha256": "238657e4a14dc749ee305eb8d16666a2fd0cfeddf0e327eabae43cf384f15d5f",
+      "previous_export_sha256": "dabc3d05c1ec7c5d1039fc3a6a79e0a7107e9ad633c6bc637c0e8aa005b917be",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-checkout.test.ts",
+      "canonical_sha256": "77e4f379654dbbf507bb46672c258962f3acfb2f3d9150e180841f5ab2cc2411",
+      "export_sha256": "77e4f379654dbbf507bb46672c258962f3acfb2f3d9150e180841f5ab2cc2411",
+      "previous_export_sha256": "c829e110e0e08334ed0178df6d4f1c8a98a5b143368476038ea7d703a63ec7fc",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-device-links.test.ts",
+      "canonical_sha256": "923c1c9eaf68334051d36de7cd77570716d34849d6021e1800650652727e7503",
+      "export_sha256": "150dd07cb35b3d477915cfb042c3c85abff5dd31d96af0ce693aaa9d5a307ff2",
+      "previous_export_sha256": "efa41c72e985346444fc4fbd8949d8b11ef034ee812cc239ac42fecd3ad0f91a",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-stripe-webhook.test.ts",
+      "canonical_sha256": "d412c3bffa55b0729c446618937916d6e617fcf91546ec9d7d381202abf26a68",
+      "export_sha256": "d412c3bffa55b0729c446618937916d6e617fcf91546ec9d7d381202abf26a68",
+      "previous_export_sha256": "5bd71dfe9fc9f9b68c98b39f36b7128bcb76794ca486090418bb65349074d011",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-text-turn.test.ts",
+      "canonical_sha256": "b19d45c92af756e4fe7cd0b100085a4400d8986e598065a11a19f509ba03619d",
+      "export_sha256": "b19d45c92af756e4fe7cd0b100085a4400d8986e598065a11a19f509ba03619d",
+      "previous_export_sha256": "1110a6c2a4658c0dcdeb30f5589251e75fbde3d6e2361948791d50a360fb3256",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/public-context.test.ts",
+      "canonical_sha256": "ee7c538a519b57c3a040728d583e4e7fdff4d1276097a35c0dbd5739f2b99ec2",
+      "export_sha256": "4a2d9566bc2451589f8aaf848bf8cd5947d372dab998e8df9f4bc5b097b0fa41",
+      "previous_export_sha256": "0cceb7b720ffc82c6d2d5862c0ff6d6b3b802af57a78d7581392c24951b49ee1",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/realtime-texture-pack-harness.test.ts",
+      "canonical_sha256": "4992f0dedc7355cd84e52592dbe2c3a08aecd8765c3a57fbb6b9a99f4dbfe64a",
+      "export_sha256": "4992f0dedc7355cd84e52592dbe2c3a08aecd8765c3a57fbb6b9a99f4dbfe64a",
+      "previous_export_sha256": "1d39704131fbb2f5a3ee09d7bbcee0e05c88d4e22a39c066ecce43a7204e6d80",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/solar-magnetic-bundle-retention.test.ts",
+      "canonical_sha256": "10c88a1b4691aded37a09fcb8ecba00f0166d5395c7bd8312d3264ff2a40f120",
+      "export_sha256": "10c88a1b4691aded37a09fcb8ecba00f0166d5395c7bd8312d3264ff2a40f120",
+      "previous_export_sha256": "71ef5d138de99bf1a9245a853d0ed67bd2a7d65e59b1cbb7be1496f900742912",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/solar-package-retention.test.ts",
+      "canonical_sha256": "a3e102631f6746f100c40f35faab0e2ee1cc1e5a929f62609a24075e43f7ab2b",
+      "export_sha256": "a3e102631f6746f100c40f35faab0e2ee1cc1e5a929f62609a24075e43f7ab2b",
+      "previous_export_sha256": "8427c360ab721470e6c07224ff1fae10e4dff5dafc050033d6cecd1c4ef9af94",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/discord/__tests__/discord-stream-selection.test.ts",
+      "canonical_sha256": "f9adfb454a6fed9c31ce45bf4160768fb64df6686719d68fe0bb76925f9eab0a",
+      "export_sha256": "f9adfb454a6fed9c31ce45bf4160768fb64df6686719d68fe0bb76925f9eab0a",
+      "previous_export_sha256": "b1b073e56b438e113479971e9fe4c106694767ec06953d254e4cbc6abf49b7b2",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/essence/__tests__/solar-download-storage.test.ts",
+      "canonical_sha256": "5a2f8e8b16e31c28a98799fbfb8e33200b7bfbc57193468ce2046eee37c4161c",
+      "export_sha256": "5a2f8e8b16e31c28a98799fbfb8e33200b7bfbc57193468ce2046eee37c4161c",
+      "previous_export_sha256": "c1d06dcd7daf631d66db783a9ef84df2a4c946b6b46acb8dad7aff02ec4eabef",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/essence/__tests__/solar-hek-response-shape.test.ts",
+      "canonical_sha256": "125808cfceb9c78b51034f41136c1755e5c5e116a3449e80099a95706310ebdd",
+      "export_sha256": "125808cfceb9c78b51034f41136c1755e5c5e116a3449e80099a95706310ebdd",
+      "previous_export_sha256": "6f7f84a98ba553518d421958828caa7eecf2772ba805e5726ef35588f78899c7",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/__tests__/codex-provider-realtime-context.test.ts",
+      "canonical_sha256": "71fa6ee92459b897f66b557f844799756eb9aeed9e48d6117da7fd4df9aa7486",
+      "export_sha256": "71fa6ee92459b897f66b557f844799756eb9aeed9e48d6117da7fd4df9aa7486",
+      "previous_export_sha256": "9d6c6e61c3bd024e8ca738e30aac60b7b96b5be791ab4cff4208a4712bc3dfe7",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/__tests__/minecraft-agency-sequencing.test.ts",
+      "canonical_sha256": "429551defad79d59ddc67bf57bccecc8a623905cebdda58a5b2979dd03242fb3",
+      "export_sha256": "429551defad79d59ddc67bf57bccecc8a623905cebdda58a5b2979dd03242fb3",
+      "previous_export_sha256": "41137658ac65f9fe202d5df99412937269be953ae02cb88037266d7269e4e52f",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/__tests__/realtime-conversation-context.test.ts",
+      "canonical_sha256": "27fb09de0f8230e950628de43ab0d2383ac4ad4c25b99b833bbe88f457460dda",
+      "export_sha256": "27fb09de0f8230e950628de43ab0d2383ac4ad4c25b99b833bbe88f457460dda",
+      "previous_export_sha256": "222fa625811c2929c00abd5da2e973cdcc1df394bd6df5f9d945bcb8ec743a99",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/agent-providers/codex-native/__tests__/workstation-turn.test.ts",
+      "canonical_sha256": "42763f6b761c9c5f11fa4f543e5527f5d86cab41d5b3ab8c78c4dc247d1d423a",
+      "export_sha256": "42763f6b761c9c5f11fa4f543e5527f5d86cab41d5b3ab8c78c4dc247d1d423a",
+      "previous_export_sha256": "f023812aa6e3771dfdf67a979c684d86749b0a000f754ea5f3061e95335b38c0",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-session/__tests__/context-pack.test.ts",
+      "canonical_sha256": "41349112cdca25f428376f8b71397d06aade85eae803feb9a75aa19901adb3bb",
+      "export_sha256": "41349112cdca25f428376f8b71397d06aade85eae803feb9a75aa19901adb3bb",
+      "previous_export_sha256": "1aa58362f22c095f918e144ffb5499008e607933a3b58081ba390ad2118f2992",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/route.test.ts",
+      "canonical_sha256": "d34cbdfddef9beabe38ee3dfd33500d2a97b99de56da26b1198d215ff28ff115",
+      "export_sha256": "bb961e212b68ebfd35eb9e937c29695164666ac2d7bd2686192693fa213a5bad",
+      "previous_export_sha256": "d67060c0d9406e779d3802aebde5e4ca6c98ca53c4801299df6f5522eeb449fd",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/theory-formal-verifier-policy.test.ts",
+      "canonical_sha256": "62fe02ebe2e04dfa880d695483776ae8c58c3bb7c592229d7bcb2706d656432d",
+      "export_sha256": "62fe02ebe2e04dfa880d695483776ae8c58c3bb7c592229d7bcb2706d656432d",
+      "previous_export_sha256": "0b95e3c1cac30fc93a682f8289d6c7214d2e6f9d203edefb8e10935a09855383",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/local-supervisor/__tests__/pairing-ledger-repository.test.ts",
+      "canonical_sha256": "275a187058bd1c445a016c3cc798fd2ba3d521f01b40df2cbfd292d9dd14040d",
+      "export_sha256": "c8f4872c7c1cc169f045dc576e4e7aada2087883dd565c956bca7c7e10677b6b",
+      "previous_export_sha256": "6648db3991e964c925bcd029825d88353cc480916abfb1a4a953bfe49e7fad11",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/proposals/__tests__/access-policy.test.ts",
+      "canonical_sha256": "cb4c9e505458871ec59f7aedab302c237665d59a5e521303d1c6ddc9aea74dcb",
+      "export_sha256": "cb4c9e505458871ec59f7aedab302c237665d59a5e521303d1c6ddc9aea74dcb",
+      "previous_export_sha256": "85d54185a80ae9ae27389af0045e5ce58e3f3c031a1414c6cd433f1cb09a4106",
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "limits": [
+    "Explicit omitted first-party dependencies remain pending separate source review; no standalone test-package claim.",
+    "Mock prices, webhook secrets, account authorities and provider answers are fixtures, not live commercial or identity evidence.",
+    "Historical private mining-evidence hold remains unchanged. Source freeze, final package, installed qualification, attended handoff and public release remain open."
+  ]
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { buildHelixEnvironmentTemporalPlan } from "@shared/helix-environment-time";
 import { HELIX_ENVIRONMENT_ACTION_OBSERVATION_SCHEMA,
   type HelixEnvironmentActionObservation } from "@shared/helix-environment-action";
@@ -24,6 +25,11 @@ import { parseResponsesDecisionSnapshot } from "../responses-action-decision-sna
 import { readProtectedResponsesDecisionSource } from "../responses-action-decision-source";
 import { reconcileHistoricalResponsesActionFeedback } from "../responses-action-historical-feedback";
 import { readStoredResponsesProgressFeedback } from "../responses-action-stored-progress";
+import { verifyNativeNavigationReaction } from "../responses-native-navigation-reaction";
+import { compileEnvironmentTimePlanToMinecraftFluidSequenceArtifact } from
+  "../minecraft-environment-time-compiler";
+import { HELIX_MINECRAFT_PLAYER_NAVIGATE_CAPABILITY } from
+  "@shared/helix-minecraft-player-capabilities";
 
 const h = (char: string) => `sha256:${char.repeat(64)}`;
 const plan = buildHelixEnvironmentTemporalPlan({
@@ -148,15 +154,25 @@ describe("console-only admitted Responses causal replay", () => {
       previous_plan_hash: plan.plan_hash,
       identity: { ...plan.identity, observation_revision: 5,
         affordance_revision: 6 },
+      lanes: [{ lane_id: "move", priority: 1,
+        resource_keys: ["camera", "locomotion"] }],
       nodes: plan.nodes.map(node => node.kind === "action" ? {
-        ...node, arguments: { ...node.arguments, direction: "right" },
+        ...node, capability_id: HELIX_MINECRAFT_PLAYER_NAVIGATE_CAPABILITY,
+        required_resources: ["camera", "locomotion"],
+        arguments: { action_kind: "navigate_to",
+          destination: { x: 1, y: 64, z: 0 }, arrival_radius: 0.25,
+          allow_sprint: false, allow_dig: false, allow_place: false,
+          max_duration_ms: 500, max_distance_blocks: 2,
+          engine_preference: "native_fabric" },
       } : node) });
     expect(detourPlan.plan_hash).not.toBe(plan.plan_hash);
     expect(detourPlan.nodes.find(node => node.kind === "action"))
-      .toMatchObject({ arguments: { direction: "right" } });
+      .toMatchObject({ arguments: { action_kind: "navigate_to",
+        destination: { x: 1, y: 64, z: 0 }, engine_preference: "native_fabric",
+        allow_dig: false, allow_place: false } });
     const measuredObstacle = { snapshot_schema: "helix.minecraft_perception_snapshot.v1",
       observation_revision: 5, game_tick: 106,
-      actor: { position: { x: 2, y: 64, z: 0 }, on_ground: true },
+      actor: { position: { x: 0, y: 64, z: 0 }, on_ground: true },
       hazards: [], entities: [], projectiles: [],
       movement_candidates: ["forward", "back", "left", "right"].map(relative_direction => ({
         relative_direction, cardinal_direction: relative_direction === "right" ? "east" :
@@ -166,6 +182,23 @@ describe("console-only admitted Responses causal replay", () => {
         drop_depth_blocks: 0, safe_candidate: relative_direction !== "forward",
       })), navigation_frontier: { reachable_foothold_count: 8,
         evidence_complete: true } };
+    // Optional cross-language replay: splice the Java executor's measured
+    // collision reaction into the existing protected-source/admission fixture.
+    // The obstacle snapshot and broker receipt below remain fixtures.
+    const nativeReaction = (() => {
+      if (process.env.HELIX_NATIVE_COMPILED_REACTION !== "1") return {
+        node_id: "navigate:one", local_reaction_code: "navigation_collision_jump",
+        horizontal_collision: true, no_progress_ticks: 2 };
+      const measured = JSON.parse(readFileSync(
+        "minecraft/helix-fabric-player-agent/build/native-navigation-reaction-slice.json", "utf8"));
+      const lane = { resident_child_navigation_reaction: measured.collision };
+      const verified = verifyNativeNavigationReaction({ environmentMeasurements: lane,
+        pairedActionMeasurements: lane, latestActionMeasurements: lane });
+      if (verified.status !== "verified") throw new Error("native collision reaction unavailable");
+      return verified.reaction;
+    })();
+    expect(nativeReaction).toMatchObject({
+      local_reaction_code: "navigation_collision_jump", horizontal_collision: true });
     const successor = { available: true as const,
       action_request_id: admission.decision_action_link.action_request_id,
       previous_plan_id: plan.plan_id, previous_plan_hash: plan.plan_hash,
@@ -173,6 +206,10 @@ describe("console-only admitted Responses causal replay", () => {
         event_hash: h("f"), checkpoint_id: "checkpoint:two",
         action_event_id: "event:child" },
       observed_at: "2026-10-09T11:59:59.000Z",
+      native_navigation_reaction: { status: "verified" as const,
+        reaction: nativeReaction },
+      native_navigation_reaction_observed_at: "2026-10-09T11:59:59.000Z",
+      native_navigation_reaction_world_tick: 105,
       predecessor_clocks: plan.clocks };
     const expiredSuccessor = { available: false as const,
       reason_code: "no_current_verified_checkpoint" as const,
@@ -192,6 +229,7 @@ describe("console-only admitted Responses causal replay", () => {
         observation_producer_epoch_ref: "observation-epoch:one",
         action_producer_epoch_ref: "epoch:one",
         evidence: { observation: { evidence_ref: "observation:two",
+          observed_at: "2026-10-09T12:00:00.000Z",
           result: measuredObstacle } },
         catalog: { resident_clock_observation: {
           producer_epoch_ref: "epoch:one", manual_input_detected: false,
@@ -381,6 +419,7 @@ describe("console-only admitted Responses causal replay", () => {
       candidates: Array<{ candidate_id: string; target_ref: string | null }> }) => {
       expect(JSON.parse(menu.observation_summary)).toMatchObject({
         safe_movement_candidate_count: 3,
+        native_navigation_reaction: nativeReaction,
         movement_options: [{ relative_direction: "forward", head_clear: false,
           safe_candidate: false }, { relative_direction: "back" },
         { relative_direction: "left" }, { relative_direction: "right",
@@ -420,6 +459,54 @@ describe("console-only admitted Responses causal replay", () => {
     expect(second.proposal.expires_at_monotonic_ms)
       .toBeLessThanOrEqual(detourPlan.monotonic_deadline_elapsed_ms);
     expect(second).not.toHaveProperty("action_request_id");
+    const admitDetour = vi.fn(async () => ({ action_request_id: "request:detour" })) as never;
+    const detourAdmission = await admitResponsesActionChoice({ receipt: second,
+      loadVerifiedSource: loadCurrentInMotionSource,
+      trustedCandidates: [{ ...candidate, candidate_id: "detour:one",
+        target_ref: "waypoint:detour", estimated_units: 8, plan: detourPlan }],
+      temporal, binding, request: { ...request,
+        provider_execution_id: second.proposal.decision_id,
+        idempotency_key: responsesActionDecisionIdempotencyKey({
+          decisionId: second.proposal.decision_id,
+          bindingId: binding.bindingId, bindingEpoch: binding.bindingEpoch }) },
+    } as never, bindingStore as never, async () => {}, {
+      readVerifiedNavEqAcceptance: async () => ({ status: "live_accepted",
+        profile_ref: "profile:one", adapter_id: detourPlan.adapter_id,
+        adapter_version: detourPlan.adapter_version,
+        resident_executor_version: detourPlan.resident_executor_version,
+        artifact_hash: h("d"), evidence_ref: "nav-eq:evidence:one" }),
+      temporalPreflight: vi.fn(async () => ({ plan: detourPlan,
+        preflight_only: true, execution_authority: false })) as never,
+      admit: admitDetour });
+    expect(detourAdmission).toMatchObject({ status: "admitted",
+      decision_action_link: { decision_id: second.proposal.decision_id,
+        choice_id: "detour:one", plan_id: detourPlan.plan_id,
+        action_request_id: "request:detour" },
+      selection_is_execution_proof: false });
+    expect(admitDetour).toHaveBeenCalledTimes(1);
+    expect(admit).toHaveBeenCalledTimes(1);
+    if (process.env.HELIX_NATIVE_COMPILED_REACTION === "1") {
+      if (detourAdmission.status !== "admitted")
+        throw new Error("model-selected detour was not admitted");
+      const chosenPlan = [detourPlan].find(offered =>
+        offered.plan_id === detourAdmission.decision_action_link.plan_id &&
+        offered.plan_hash === detourAdmission.decision_action_link.plan_hash);
+      if (!chosenPlan) throw new Error("admitted plan does not match the selected candidate");
+      const artifact = compileEnvironmentTimePlanToMinecraftFluidSequenceArtifact({
+        plan: chosenPlan, mutation_scope: candidate.compilation.options.mutation_scope,
+        resource_bindings: { camera: "camera", locomotion: "locomotion" },
+      });
+      expect(artifact.arguments.nodes.find(node => node.node_kind === "workflow_action"))
+        .toMatchObject({ action: { action_kind: "navigate_to",
+          destination: { x: 1, y: 64, z: 0 }, engine_preference: "native_fabric" } });
+      mkdirSync("minecraft/helix-fabric-player-agent/build", { recursive: true });
+      writeFileSync("minecraft/helix-fabric-player-agent/build/model-selected-detour-slice.json",
+        JSON.stringify({ decision_id: second.proposal.decision_id,
+          choice_id: detourAdmission.decision_action_link.choice_id,
+          checkpoint_event_id: after.context.checkpoint_event_id,
+          action_request_id: detourAdmission.decision_action_link.action_request_id,
+          source: chosenPlan, artifact }));
+    }
     // A further observation arriving during a model call invalidates that
     // answer before it can reach temporal admission, even if it names the
     // formerly offered detour. No second action request is created.
@@ -575,7 +662,7 @@ describe("console-only admitted Responses causal replay", () => {
       decision_id: "decision:one", action_request_id: "request:child",
       checkpoint_event_id: "event:two", execution_authority: false,
       goal_progress_verified: false });
-    expect(readDecisionSource).toHaveBeenCalledTimes(11);
+    expect(readDecisionSource).toHaveBeenCalledTimes(13);
     if (historicalFeedback.status !== "feedback_ready")
       throw new Error("historical feedback unavailable");
     // The injected source above proves composition only. The production

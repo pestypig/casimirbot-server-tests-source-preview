@@ -15,7 +15,10 @@ vi.mock("../migrator", () => ({ runMigrations: async (pool: any) => {
     manifest_id text primary key, action_authority_id text, producer_epoch_ref text);
     CREATE TABLE helix_environment_action_requests (
     action_request_id text primary key, action_authority_id text, connector_manifest_id text,
-    request_payload jsonb, status text, cancellation_reason text, completed_at timestamptz, updated_at timestamptz);`);
+    request_payload jsonb, status text, cancellation_reason text, completed_at timestamptz, updated_at timestamptz);
+    CREATE TABLE helix_environment_temporal_plan_admissions (
+    admission_id text primary key, responses_decision_snapshot jsonb,
+    responses_decision_snapshot_hash text);`);
 } }));
 vi.mock("../../services/runtime/runtime-memory-governor", () => ({ scheduleRuntimeIdleMemorySettle: () => undefined }));
 
@@ -42,6 +45,47 @@ it("preserves Unicode and oversized rows across bounded snapshot chunks and reop
     await db.resetDbClient();
     await db.ensureDatabase();
     expect((await db.getPool().query("SELECT request_payload FROM helix_environment_action_requests ORDER BY action_request_id")).rows.map(row => row.request_payload)).toEqual(payloads);
+  } finally {
+    await db.resetDbClient();
+    vi.unstubAllEnvs();
+    if (fs.existsSync(snapshot)) unlinkSync(snapshot);
+    if (fs.existsSync(`${snapshot}.last-good`)) unlinkSync(`${snapshot}.last-good`);
+    rmdirSync(directory);
+  }
+});
+
+it("restores a retained Responses decision snapshot across a local database reopen", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "casimir-responses-decision-reopen-"));
+  const snapshot = path.join(directory, "snapshot.json");
+  vi.stubEnv("DATABASE_URL", "");
+  vi.stubEnv("HELIX_LOCAL_DB_PATH", snapshot);
+  vi.stubEnv("HELIX_LOCAL_PG_MEM_PERSIST", "1");
+  vi.stubEnv("HELIX_LOCAL_PG_MEM_WRITE_MODE", "deferred");
+  const db = await import("../client");
+  const decision = {
+    decision_id: "decision:reopen", choice_id: "choice:detour",
+    source: { checkpoint_event_id: "event:collision", observed_at: "2026-10-19T00:00:00Z" },
+    rationale_code: "avoid_collision",
+  };
+  const hash = "a".repeat(64);
+  try {
+    await db.ensureDatabase();
+    await db.getPool().query(`INSERT INTO helix_environment_temporal_plan_admissions
+      (admission_id,responses_decision_snapshot,responses_decision_snapshot_hash)
+      VALUES ($1,$2::jsonb,$3)`, ["admission:reopen", JSON.stringify(decision), hash]);
+    await db.requireLocalDatabaseSnapshotIfEnabled(["helix_environment_temporal_plan_admissions"]);
+    const saved = JSON.parse(fs.readFileSync(snapshot, "utf8"));
+    expect(saved.tables.helix_environment_temporal_plan_admissions).toMatchObject([{
+      admission_id: "admission:reopen", responses_decision_snapshot: decision,
+      responses_decision_snapshot_hash: hash,
+    }]);
+    await db.resetDbClient();
+    await db.ensureDatabase();
+    const restored = (await db.getPool().query(`SELECT responses_decision_snapshot,
+      responses_decision_snapshot_hash FROM helix_environment_temporal_plan_admissions
+      WHERE admission_id=$1`, ["admission:reopen"])).rows[0];
+    expect(restored).toEqual({ responses_decision_snapshot: decision,
+      responses_decision_snapshot_hash: hash });
   } finally {
     await db.resetDbClient();
     vi.unstubAllEnvs();

@@ -1,0 +1,145 @@
+{
+  "observed_at": "2026-11-15T06:11:18.330646+00:00",
+  "status": "reviewed unpublished non-standalone proposal with explicit qualification hold",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "scope": "12 existing environment/Minecraft test files: read-only probe admission, decision persistence, exact local pairing, participant redaction, lifecycle timeout, entity observations, native navigation evidence, bounded provider choice and action-authority separation.",
+  "rights_review": "First-party tests with generated keys, mocked services and synthetic identities. Two owner-specific path/world-name fixtures are replaced only in this public export; canonical source remains unchanged. Existing notices retained.",
+  "validation": {
+    "passed": 114,
+    "pending": 0,
+    "failed": 1,
+    "hold": "The historical private mining-evidence acceptance test rejects a mismatched admitted evidence hash. The guard is preserved, and this case is not passed. Its historical configuration is also expired at the current wall clock. No current C3 mining acceptance claim.",
+    "scope": "Local in-memory and mocked-service unit/route tests; no game, model, hosted consent or installed effect. Runtime policy bypass/test auth disabled and external DATABASE_URL empty."
+  },
+  "new_imports": [
+    {
+      "path": "server/__tests__/environment-adapter-registry.test.ts",
+      "import": "@shared/helix-environment-probe",
+      "dependency": "shared/helix-environment-probe.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "4ec9e7bd98720fe7ad023dbff2a1302cb04feba80dd618e0d66fdda9818c93ec"
+    },
+    {
+      "path": "server/routes/__tests__/environment-connector-platform.test.ts",
+      "import": "../../services/shared-live-room-control/native-source-pairing-broker",
+      "dependency": "server/services/shared-live-room-control/native-source-pairing-broker.ts",
+      "selected_in": [],
+      "sha256": "fef055773c4cf440ad6ddee12a33fe3c8edb79f43f00cc78c0e45fab80313c98"
+    },
+    {
+      "path": "server/routes/__tests__/environment-connector-platform.test.ts",
+      "import": "../../services/shared-live-room-control/private-source-ingress-grant",
+      "dependency": "server/services/shared-live-room-control/private-source-ingress-grant.ts",
+      "selected_in": [],
+      "sha256": "a37bf6a23867e82c64570a682e6ecb8603808ff9377e239f88f863c7bd178f2d"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-baseline-shadow.test.ts",
+      "import": "@shared/helix-responses-action-provider-request",
+      "dependency": "shared/helix-responses-action-provider-request.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "6daf2f5a37d9c5eabc47ffc2e9244ad71445a82dc264b04a92d6d5e0d5b91b2a"
+    }
+  ],
+  "new_omitted_dependencies": [
+    "server/services/shared-live-room-control/native-source-pairing-broker.ts",
+    "server/services/shared-live-room-control/private-source-ingress-grant.ts"
+  ],
+  "files": [
+    {
+      "path": "server/__tests__/environment-adapter-registry.test.ts",
+      "canonical_sha256": "b76cfbd031a13da2369c981b31f2908b2fbfa3f2bf655b62ad9eff88c82cbd7a",
+      "export_sha256": "b76cfbd031a13da2369c981b31f2908b2fbfa3f2bf655b62ad9eff88c82cbd7a",
+      "previous_export_sha256": "9172ac0988cba173f8b35d69f1e76ee1f5177c1efa1d007a1a092ca9865f872b",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/db/__tests__/temporal-persistence-reopen.test.ts",
+      "canonical_sha256": "4fd60d13e0990e8d42b149f82a7c514b145303a910e25f350f60b51dbae89a51",
+      "export_sha256": "4fd60d13e0990e8d42b149f82a7c514b145303a910e25f350f60b51dbae89a51",
+      "previous_export_sha256": "b0e23669da2ff9a24c2566c1388ae874e11cd36b829d8a4a609ab76bfc9ae996",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-companion-mining-evidence.test.ts",
+      "canonical_sha256": "a4cc1fb6d287b88a51dab938c2dbc060163cd3516ceb9d71c91b4aa5919d9fe4",
+      "export_sha256": "a4cc1fb6d287b88a51dab938c2dbc060163cd3516ceb9d71c91b4aa5919d9fe4",
+      "previous_export_sha256": "b6accbc6943363d81a71ee884aaf88e144f04f5ee7b5ea138f324366fb5239fd",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/environment-connector-platform.test.ts",
+      "canonical_sha256": "2e6fd690fc9467e427ace8a1806a58fad4970fb1fed89582920a61fd4af197ab",
+      "export_sha256": "d4c639073abecaa28a25ece7815f4cd0d60c1b3b28c46f5a4c1c763d923c2cd3",
+      "previous_export_sha256": "3221992a9cf37a631bb41c22f3da98ee1288d0acb2352c0e039fc7a063253760",
+      "transformation": "CRLF to LF; one private local path and three world-name occurrences replaced with consistent synthetic fixture path/name"
+    },
+    {
+      "path": "server/services/environment-connectors/events/__tests__/event-stream-store.test.ts",
+      "canonical_sha256": "a2b2ce6cf1f23c0af7a0f279e8afe8e06bc6104224fad53c12b23af591a550a1",
+      "export_sha256": "a2b2ce6cf1f23c0af7a0f279e8afe8e06bc6104224fad53c12b23af591a550a1",
+      "previous_export_sha256": "533eb6cf8a7a6d83559e370b58b6b0b6f305395136c98c8b61582552bfea573e",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/installations/__tests__/minecraft-local-lifecycle-orchestration.test.ts",
+      "canonical_sha256": "d0288a6a1c7ca1f6763a333ed186b56a6f7a78b5d2a907985d8192fee6209688",
+      "export_sha256": "08dd5c7ede761c3056f1ef8a0388f9d228d5a213fbccdf7197f2a198de630fc2",
+      "previous_export_sha256": "f8020267b4abde16740a956c193d10eb75fe59d8eb329f2a5787589d55238177",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/pairing/__tests__/local-server-pairing-handoff.test.ts",
+      "canonical_sha256": "cee6bcbfc04eac6f8d1158f1355b8f0123a51f23bd96c5cad9a427397929cae4",
+      "export_sha256": "a69ed9dbd2a52f3007574986c3ac1b4443e4afce473eb988d504abf8a59feb32",
+      "previous_export_sha256": "6b5ef290d1f3ba7d83fc5dcd3e6a2e6b993895ad6f949999c104aa2a4b41f8e2",
+      "transformation": "CRLF to LF; one owner world-name literal replaced with synthetic world name"
+    },
+    {
+      "path": "server/services/environment-connectors/probe/__tests__/minecraft-legacy-normalization.test.ts",
+      "canonical_sha256": "12d976f769b4fa35392a556fb71c0628410b5cdbc48696d3d1d2172ea771a3ef",
+      "export_sha256": "12d976f769b4fa35392a556fb71c0628410b5cdbc48696d3d1d2172ea771a3ef",
+      "previous_export_sha256": "d650edd41b9542906ce43c575bd8beb7d41f1ad933c98a40d797b2637ead7b14",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/minecraft-environment-time-compiler.test.ts",
+      "canonical_sha256": "77339c2edb206b538f59d3919bc9c1fcfbacaa3adcd6415f83da69e8f8175891",
+      "export_sha256": "77339c2edb206b538f59d3919bc9c1fcfbacaa3adcd6415f83da69e8f8175891",
+      "previous_export_sha256": "1a05e743b28d3a37aab64f33b038d5580f5296dcbd44f8e9f1a47ea34d1f1640",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-baseline-shadow.test.ts",
+      "canonical_sha256": "9c0afc30f688b68ab04083a857d5bdae44cb49b67a24386296dc640052c5af76",
+      "export_sha256": "9c0afc30f688b68ab04083a857d5bdae44cb49b67a24386296dc640052c5af76",
+      "previous_export_sha256": "07a7d8c9a0fd0ccd411c212aa0d4609c79681c6444cfd9ba082a28b9f749daab",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-checkpoint-source.test.ts",
+      "canonical_sha256": "eb56ac3ceab27a016090c90e5013d8f81b76e57940e9ac2383bb60863ee0d13e",
+      "export_sha256": "5c0fc68655900794a657ada57483413be68fd1706c623d525eaf1fa2f348be2b",
+      "previous_export_sha256": "fed12dfa95cbc3f4a3fa192d0698873717c95644c82cb8612c8b79fb48007bc3",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-action.test.ts",
+      "canonical_sha256": "72ca2dad7c52393d3ec9fa03459a1044a68471a8fef332584584d083114da793",
+      "export_sha256": "24e916ee0cec933815c2ae7e432f2d68f2d03746c1bd8d201cfb916e948054fc",
+      "previous_export_sha256": "28190506f873f360f49cfa7c1f30a97d70d10ec6e0e86fd026d588cd8516eab5",
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "limits": [
+    "Two newly referenced hosted pairing services remain omitted pending separate source/rights review. No standalone test package claim.",
+    "The existing C3 test depends on private historical artifacts omitted from the public source proposal. Its integrity hold remains explicit.",
+    "Source freeze, installed qualification and public release remain open."
+  ]
+}

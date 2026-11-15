@@ -10,7 +10,7 @@ export const privateClock = {
   owner: "profile:private-clock", room: "shared_realtime_room:private-clock",
   binding: "room_source_binding:private-clock", source: "source:room-ingress:private-clock",
   credential: "room_source_credential:private-clock", world: "system:clock:private-clock",
-  capability: "com.casimirbot.system.clock.read", now: new Date("2026-09-26T12:00:00Z"),
+  capability: "com.casimirbot.system.clock.read", now: new Date("2026-10-21T12:00:00Z"),
 };
 export const privateClockAccess: PrivateDirectoryAccess = {
   trustedAccountSession: true, accountType: "developer", profileId: privateClock.owner,

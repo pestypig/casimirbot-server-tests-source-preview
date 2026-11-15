@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildHelixEnvironmentTemporalPlan } from "@shared/helix-environment-time";
 import * as database from "../../../helix-ask/realtime-room/room-store/database";
 import { environmentConnectorSha256 } from "../../catalog";
 import { HELIX_ENVIRONMENT_ACTION_OBSERVATION_SCHEMA,
   type HelixEnvironmentActionObservation } from "@shared/helix-environment-action";
 import { readStoredChildLineage, reconcileResidentResponsesActionResult } from
   "../responses-action-resident-result";
+import { invokeResponsesActionActor } from "../responses-action-actor";
+import type { VerifiedHelixEnvironmentActionChoiceSource } from
+  "@shared/helix-environment-action-choice";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -154,6 +158,122 @@ describe("Responses temporal child to protected resident result", () => {
       action_request_id: "request:child", progress_observation_refs: ["event:child-motion"],
       native_result_verified: true, automatic_retry_allowed: false });
   });
+
+  it.runIf(process.env.HELIX_NATIVE_MODEL_SELECTED_DETOUR === "1")(
+    "re-enters the exact model-selected native detour result without granting goal progress", async () => {
+      const selected = JSON.parse(readFileSync(
+        "minecraft/helix-fabric-player-agent/build/model-selected-detour-slice.json", "utf8"));
+      const measured = JSON.parse(readFileSync(
+        "minecraft/helix-fabric-player-agent/build/native-model-selected-detour-result.json", "utf8"));
+      expect(measured).toMatchObject({ decision_id: selected.decision_id,
+        choice_id: selected.choice_id,
+        action_request_id: selected.action_request_id,
+        checkpoint_event_id: selected.checkpoint_event_id,
+        plan_id: selected.source.plan_id, plan_hash: selected.source.plan_hash,
+        terminal_status: "SUCCEEDED", player_motion_performed: true,
+        controls_released: true, final_x: 1 });
+      const exactLink = { ...link, decision_id: measured.decision_id,
+        action_request_id: measured.action_request_id,
+        checkpoint_event_id: measured.checkpoint_event_id,
+        plan_id: measured.plan_id, plan_hash: measured.plan_hash };
+      const exactLineage = { ...lineage(), action_request_id: measured.action_request_id,
+        plan_id: measured.plan_id, plan_hash: measured.plan_hash,
+        native_plan_id: selected.artifact.arguments.sequence_id,
+        recorded_status: "succeeded", resident_recorded_status: "succeeded" };
+      const exactEvent = { ...nativeEvent(), event_id: "event:detour-motion",
+        measurements: { sequence_id: selected.artifact.arguments.sequence_id,
+          checkpoint_settlements: [], final_x: measured.final_x,
+          player_motion_performed: measured.player_motion_performed } };
+      const exactRoot = { ...result(), outcome: "succeeded" as const,
+        progress_observation_refs: [exactEvent.event_id],
+        result: { ...result().result, player_motion_performed: measured.player_motion_performed,
+          controls_released: measured.controls_released } };
+      const readers = { readChildLineage: async () => exactLineage,
+        readRootObservation: async () => exactRoot,
+        readResidentEvents: async () => [{ event_id: exactEvent.event_id,
+          event_payload: exactEvent, event_hash: environmentConnectorSha256(exactEvent),
+          producer_epoch_ref: "epoch:one" }] };
+      const store = { verifyTaskAssociation: vi.fn(async () => ({})) } as never;
+      const reconciled = await reconcileResidentResponsesActionResult({
+        link: exactLink, binding }, store, readers);
+      expect(reconciled).toMatchObject({ status: "reconciled",
+        decision_id: measured.decision_id,
+        action_request_id: measured.action_request_id,
+        outcome: "succeeded", native_result_verified: true,
+        goal_progress_verified: false, automatic_retry_allowed: false,
+        progress_observation_refs: [exactEvent.event_id] });
+      expect(await reconcileResidentResponsesActionResult({
+        link: { ...exactLink, plan_hash: hash("f") }, binding }, store, readers))
+        .toMatchObject({ status: "blocked", reason: "result_identity_mismatch",
+          native_result_verified: false });
+      if (reconciled.status !== "reconciled")
+        throw new Error("native result did not re-enter the protected reader");
+      const { plan_hash: _priorHash, ...nextDraft } = selected.source;
+      const nextPlan = buildHelixEnvironmentTemporalPlan({ ...nextDraft,
+        plan_id: "plan:post-detour", previous_plan_id: measured.plan_id,
+        previous_plan_hash: measured.plan_hash,
+        identity: { ...selected.source.identity, observation_revision: 6,
+          affordance_revision: 7 },
+        clocks: { ...selected.source.clocks,
+          environment: { ...selected.source.clocks.environment, sequence: 110 },
+          monotonic: { ...selected.source.clocks.monotonic, elapsed_ms: 1_450 } },
+        monotonic_deadline_elapsed_ms: 1_800 });
+      const postResultSource: VerifiedHelixEnvironmentActionChoiceSource = {
+        context: { run_id: "run:one", reasoning_binding_id: binding.bindingId,
+          binding_epoch: binding.bindingEpoch,
+          environment_id: nextPlan.identity.environment_id,
+          source_id: nextPlan.identity.source_id,
+          subject_id: nextPlan.identity.subject_id,
+          goal_id: nextPlan.identity.goal_id,
+          goal_revision: nextPlan.identity.goal_revision,
+          predecessor_plan_id: measured.plan_id,
+          predecessor_plan_hash: measured.plan_hash,
+          checkpoint_id: "checkpoint:detour-terminal",
+          checkpoint_event_id: "event:detour-terminal",
+          checkpoint_event_hash: environmentConnectorSha256(exactRoot),
+          observation_ref: exactRoot.evidence_ref,
+          observation_revision: nextPlan.identity.observation_revision,
+          affordance_revision: nextPlan.identity.affordance_revision,
+          producer_epoch: nextPlan.identity.producer_epoch,
+          authority_id: nextPlan.identity.authority_id,
+          authority_revision: nextPlan.identity.authority_revision,
+          monotonic_origin_id: nextPlan.clocks.monotonic.origin_id,
+          current_unit: 110, current_monotonic_ms: 1_450,
+          maximum_proposal_horizon_units: 20,
+          maximum_proposal_lifetime_ms: 1_000,
+          interruption_pending: false },
+        observation_summary: JSON.stringify({ native_outcome: reconciled.outcome,
+          final_x: measured.final_x, controls_released: measured.controls_released,
+          goal_progress_verified: reconciled.goal_progress_verified }),
+        candidates: [{ candidate_id: "continue:one", action_code: "navigate_to_waypoint",
+          target_ref: "waypoint:next", estimated_units: 8,
+          plan_id: nextPlan.plan_id, plan_hash: nextPlan.plan_hash }],
+      };
+      const transport = vi.fn(async (menu: { observation_summary: string }) => {
+        expect(JSON.parse(menu.observation_summary)).toEqual({
+          native_outcome: "succeeded", final_x: 1,
+          controls_released: true, goal_progress_verified: false });
+        return new Response(JSON.stringify({ id: "response:post-detour",
+          object: "response", status: "completed", error: null,
+          incomplete_details: null,
+          output: [{ type: "message", role: "assistant", status: "completed",
+            content: [{ type: "output_text", text: JSON.stringify({
+              choice_id: "hold_safe", rationale_code: "await_goal_review" }) }] }] }),
+        { status: 200 });
+      });
+      const nextChoice = await invokeResponsesActionActor({ model: "fixture:model",
+        hostDecisionId: "decision:post-detour", requestedHorizonUnits: 8,
+        requestedLifetimeMs: 200,
+        loadVerifiedSource: async () => postResultSource,
+        providerTransport: transport as never });
+      expect(transport).toHaveBeenCalledTimes(1);
+      expect(nextChoice).toMatchObject({ status: "proposed",
+        proposal: { choice_id: "hold_safe",
+          context: { predecessor_plan_id: measured.plan_id,
+            checkpoint_event_id: "event:detour-terminal",
+            observation_revision: 6 } },
+        execution_authority: false });
+    });
 
   it("does not turn a child's measured progress into its terminal outcome", async () => {
     const { verdict, readResidentEvents } = await run({ child: {

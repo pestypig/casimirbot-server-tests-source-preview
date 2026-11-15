@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { buildHelixAccountCapabilityPolicy } from "@shared/helix-account-session";
+import { buildHelixAccountCapabilityPolicy, buildHelixSharedRealtimeRoomsExperimentPolicy } from "@shared/helix-account-session";
 import { createRoomResultCatalogRouter } from "../room-result-catalog";
 import { RoomMissionResultError } from "../../services/local-supervisor/room-mission-result";
 
@@ -39,6 +39,11 @@ describe("private owner room-result catalog", () => {
     const f = fixture(); f.deps.missionStore.inspect.mockResolvedValue(null as never);
     expect((await request(f.app).get(url).expect(200)).body).toMatchObject({ mission: null, results: [] });
     expect(f.listEventRefs).not.toHaveBeenCalled();
+  });
+  it("lists metadata for an opted-in ordinary room owner", async () => {
+    const f = fixture();
+    f.status.account_policy = buildHelixSharedRealtimeRoomsExperimentPolicy("user");
+    expect((await request(f.app).get(url).expect(200)).body.results).toHaveLength(1);
   });
   it.each(["signed-out", "user", "locked", "guest", "away", "closed", "unlinked", "revoked", "foreign-owner",
     "foreign-room", "foreign-mission", "foreign-revision", "foreign-event", "foreign-source-owner", "stale-source", "mid-read-revocation"])("denies %s", async kind => {

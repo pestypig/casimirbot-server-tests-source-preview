@@ -1,3 +1,4 @@
+import { EnvironmentCommandBrokerError } from "../../../environment-connectors/commands/command-broker";
 import { buildHelixAccountCapabilityPolicy } from "@shared/helix-account-session";
 import {
   HELIX_ENVIRONMENT_COMMAND_CATALOG_OBSERVATION_SCHEMA,
@@ -226,6 +227,219 @@ describe("Minecraft command workstation gateway", () => {
         terminal_eligible: false,
       },
     });
+    expect(listRoomEnvironments).not.toHaveBeenCalled();
+  });
+
+  it("does not borrow the host command grant for a different voice speaker", async () => {
+    const account = accountContext();
+    account.trusted_turn_actor_context = {
+      schema: "helix.realtime_room.turn_actor_context.v1",
+      origin: "realtime_voice",
+      room_id: ROOM_ID,
+      requester_profile_id: PROFILE_ID,
+      realtime_session_id: "realtime_session:command-test",
+      participant_id: "participant:friend",
+      resolution: "resolved",
+      resolution_source: "active_speaker_floor",
+      captured_at_ms: Date.now(),
+    };
+    const readMembership = vi.fn(async () => ({
+      roomStatus: "active",
+      participantId: "participant:host",
+    }) as never);
+    const listRoomEnvironments = vi.fn();
+    const deps = dependencies({ readMembership, listRoomEnvironments });
+    const shared = {
+      turnId: "ask:command-test:friend-voice",
+      toolCallId: "tool_call:friend-voice",
+      providerExecutionId: "provider_execution:friend-voice",
+      accountContext: account,
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: deps,
+    };
+    const catalog = await executeEnvironmentCommandCatalogGatewayCapability(shared);
+    const command = await executeEnvironmentCommandGatewayCapability({
+      ...shared,
+      arguments: { command: "time set day" },
+    });
+    expect(catalog).toMatchObject({ ok: false, error: "permission_revoked" });
+    expect(command).toMatchObject({ ok: false, error: "permission_revoked" });
+    expect(readMembership).toHaveBeenCalledTimes(2);
+    expect(listRoomEnvironments).not.toHaveBeenCalled();
+  });
+
+  it("passes a retained friend voice handoff to that speaker's grant and broker", async () => {
+    const account = accountContext();
+    account.trusted_turn_actor_context = {
+      schema: "helix.realtime_room.turn_actor_context.v1",
+      origin: "realtime_voice",
+      room_id: ROOM_ID,
+      requester_profile_id: PROFILE_ID,
+      realtime_session_id: "realtime_session:friend-command",
+      participant_id: "participant:friend",
+      handoff_id: "handoff:friend-command",
+      resolution: "resolved",
+      resolution_source: "active_speaker_floor",
+      captured_at_ms: Date.now(),
+    };
+    const readAuthority = vi.fn(async () => ({
+      authority: { status: "active" },
+      memberGrant: { status: "active", participant_id: "participant:friend" },
+      memberGrants: [],
+    }) as never);
+    const enqueueCommand = vi.fn(async () => ({
+      schema: HELIX_ENVIRONMENT_COMMAND_REQUEST_SCHEMA,
+      command_request_id: "command_request:friend-command",
+      deadline_at: "2026-08-02T12:00:15.000Z",
+    }) as never);
+    const deps = dependencies({
+      readMembership: vi.fn(async () => ({
+        roomStatus: "active",
+        participantId: "participant:host",
+      }) as never),
+      resolveVoiceActor: vi.fn(async () => ({
+        participantId: "participant:friend",
+        requesterProfileId: PROFILE_ID,
+      })),
+      readAuthority,
+      enqueueCommand,
+    });
+    const shared = {
+      turnId: "ask:friend-command",
+      toolCallId: "tool_call:friend-command",
+      providerExecutionId: "provider_execution:friend-command",
+      accountContext: account,
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: deps,
+    };
+    const catalog = await executeEnvironmentCommandCatalogGatewayCapability(shared);
+    const command = await executeEnvironmentCommandGatewayCapability({
+      ...shared,
+      arguments: { command: "time query daytime" },
+    });
+    expect(catalog.ok).toBe(true);
+    expect(command.ok).toBe(true);
+    expect(readAuthority).toHaveBeenCalledWith(expect.objectContaining({
+      voiceHandoffId: "handoff:friend-command",
+    }));
+    expect(deps.readCatalog).toHaveBeenCalledWith(expect.objectContaining({
+      voiceHandoffId: "handoff:friend-command",
+    }));
+    expect(enqueueCommand).toHaveBeenCalledWith(expect.objectContaining({
+      voiceHandoffId: "handoff:friend-command",
+    }));
+  });
+
+  it("never substitutes the host grant for an isolated Discord command actor", async () => {
+    const account = accountContext();
+    account.trusted_turn_actor_context = {
+      schema: "helix.realtime_room.turn_actor_context.v1",
+      origin: "discord_isolated_speech",
+      room_id: ROOM_ID, requester_profile_id: PROFILE_ID,
+      realtime_session_id: "realtime_session:isolated-friend",
+      participant_id: "participant:friend",
+      handoff_id: "handoff:isolated-friend",
+      resolution: "resolved",
+      resolution_source: "reviewed_discord_speaker",
+      captured_at_ms: Date.now(),
+      discord_authority: { item_id: `item_discord_stt_${"a".repeat(32)}`,
+        segment_id: `segment:${"a".repeat(64)}`,
+        link_id: "discord_room_speaker_link:11111111-1111-4111-8111-111111111111",
+        provider_call_id: "call:exact" },
+    };
+    const enqueueCommand = vi.fn(async () => ({
+      schema: HELIX_ENVIRONMENT_COMMAND_REQUEST_SCHEMA,
+      command_request_id: "command_request:isolated-friend",
+      deadline_at: "2026-08-02T12:00:15.000Z",
+    }) as never);
+    const resolveVoiceActor = vi.fn(async () => null as {
+      participantId: string; requesterProfileId: string } | null);
+    const deps = dependencies({
+      readMembership: vi.fn(async () => ({ roomStatus: "active",
+        participantId: "participant:host" }) as never),
+      resolveVoiceActor, enqueueCommand,
+    });
+    const request = { turnId: "ask:isolated-friend",
+      toolCallId: "tool_call:isolated-friend",
+      providerExecutionId: "provider_execution:isolated-friend",
+      arguments: { command: "time query daytime" },
+      accountContext: account,
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: deps };
+    expect(await executeEnvironmentCommandGatewayCapability(request))
+      .toMatchObject({ ok: false, error: "permission_revoked" });
+    expect(enqueueCommand).not.toHaveBeenCalled();
+    resolveVoiceActor.mockResolvedValueOnce({ participantId: "participant:friend",
+      requesterProfileId: PROFILE_ID });
+    expect((await executeEnvironmentCommandGatewayCapability({ ...request,
+      toolCallId: "tool_call:isolated-friend-current" })).ok).toBe(true);
+    expect(enqueueCommand).toHaveBeenCalledWith(expect.objectContaining({
+      voiceHandoffId: "handoff:isolated-friend" }));
+  });
+
+  it("allows the profile's own resolved voice speaker through to command admission", async () => {
+    const account = accountContext();
+    account.trusted_turn_actor_context = {
+      schema: "helix.realtime_room.turn_actor_context.v1",
+      origin: "realtime_voice",
+      room_id: ROOM_ID,
+      requester_profile_id: PROFILE_ID,
+      realtime_session_id: "realtime_session:command-test",
+      participant_id: "participant:host",
+      handoff_id: "handoff:host-command",
+      resolution: "resolved",
+      resolution_source: "active_speaker_floor",
+      captured_at_ms: Date.now(),
+    };
+    const deps = dependencies({
+      readMembership: vi.fn(async () => ({
+        roomStatus: "active",
+        participantId: "participant:host",
+      }) as never),
+      resolveVoiceActor: vi.fn(async () => ({
+        participantId: "participant:host",
+        requesterProfileId: PROFILE_ID,
+      })),
+    });
+    const result = await executeEnvironmentCommandGatewayCapability({
+      turnId: "ask:command-test:host-voice",
+      toolCallId: "tool_call:host-voice",
+      providerExecutionId: "provider_execution:host-voice",
+      arguments: { command: "time query daytime" },
+      accountContext: account,
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: deps,
+    });
+    expect(result.ok).toBe(true);
+    expect(deps.enqueueCommand).toHaveBeenCalledOnce();
+  });
+
+  it("blocks an unattributed voice turn without consulting the host grant", async () => {
+    const account = accountContext();
+    account.trusted_turn_actor_context = {
+      schema: "helix.realtime_room.turn_actor_context.v1",
+      origin: "realtime_voice",
+      room_id: ROOM_ID,
+      requester_profile_id: PROFILE_ID,
+      realtime_session_id: "realtime_session:command-test",
+      participant_id: null,
+      resolution: "unavailable",
+      resolution_source: "speaker_unavailable",
+      captured_at_ms: Date.now(),
+    };
+    const readMembership = vi.fn();
+    const listRoomEnvironments = vi.fn();
+    const result = await executeEnvironmentCommandGatewayCapability({
+      turnId: "ask:command-test:unattributed-voice",
+      toolCallId: "tool_call:unattributed-voice",
+      providerExecutionId: "provider_execution:unattributed-voice",
+      arguments: { command: "time set day" },
+      accountContext: account,
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: dependencies({ readMembership, listRoomEnvironments }),
+    });
+    expect(result).toMatchObject({ ok: false, error: "permission_revoked" });
+    expect(readMembership).not.toHaveBeenCalled();
     expect(listRoomEnvironments).not.toHaveBeenCalled();
   });
 
@@ -712,5 +926,54 @@ describe("Minecraft command workstation gateway", () => {
       observation: { outcome: "permission_revoked" },
     });
     expect(enqueueCommand).not.toHaveBeenCalled();
+  });
+
+  it.each(["before entry", "during preflight"])("does not submit a command canceled %s", async (phase) => {
+    const controller = new AbortController();
+    if (phase === "before entry") controller.abort();
+    const deps = dependencies({ readAuthority: vi.fn(async () => {
+      controller.abort();
+      return { authority: { status: "active" }, memberGrant: { status: "active" }, memberGrants: [] } as never;
+    }) });
+    const result = await executeEnvironmentCommandGatewayCapability({
+      turnId: "test:command-canceled", toolCallId: "test:command-call", providerExecutionId: "test:command-provider",
+      arguments: { command: "time set day" }, accountContext: accountContext(),
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`, signal: controller.signal, dependencies: deps,
+    });
+    expect(result).toMatchObject({ ok: false, error: "request_canceled", repairAction: "ask_user", observation: {
+      outcome: "request_canceled", provenance_valid: false, eligible_for_current_turn_reentry: false,
+      answer_authority: false,
+    } });
+    expect(deps.enqueueCommand).not.toHaveBeenCalled();
+    expect(deps.awaitObservation).not.toHaveBeenCalled();
+    if (phase === "before entry") expect(deps.listRoomEnvironments).not.toHaveBeenCalled();
+  });
+
+  it.each(["cancel", "deadline"])("retains the submitted request and prohibits retry after %s", async (phase) => {
+    const controller = new AbortController();
+    const deps = dependencies({
+      enqueueCommand: vi.fn(async () => {
+        if (phase === "cancel") controller.abort();
+        return { schema: HELIX_ENVIRONMENT_COMMAND_REQUEST_SCHEMA, command_request_id: "command_request:uncertain", deadline_at: "2026-08-02T12:00:15.000Z" } as never;
+      }),
+      awaitObservation: vi.fn(async (input) => {
+        if (phase === "deadline" || input.signal?.aborted) {
+          throw new EnvironmentCommandBrokerError("command_request_expired", phase === "cancel" ? 499 : 504, "Synthetic wait ended; execution outcome is unknown.");
+        }
+        return observation;
+      }),
+    });
+    const result = await executeEnvironmentCommandGatewayCapability({
+      turnId: "test:command-uncertain", toolCallId: "test:command-call", providerExecutionId: "test:command-provider",
+      arguments: { command: "time set day" }, accountContext: accountContext(),
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`, signal: controller.signal, dependencies: deps,
+    });
+    expect(result).toMatchObject({ ok: false, error: "command_outcome_unknown", repairAction: "ask_user", observation: {
+      command_request_ref: "command_request:uncertain", command_execution_ref: null, outcome: "command_outcome_unknown",
+      provenance_valid: false, eligible_for_current_turn_reentry: false, answer_authority: false,
+    } });
+    expect(deps.enqueueCommand).toHaveBeenCalledTimes(1);
+    expect(deps.awaitObservation).toHaveBeenCalledWith(expect.objectContaining({ signal: controller.signal }));
+    expect(result.executedArgs).toBeUndefined();
   });
 });

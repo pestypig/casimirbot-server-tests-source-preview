@@ -816,6 +816,24 @@ describe("Helix MCP Minecraft action boundary", () => {
         },
         {
           probe: {
+            kind: "spatial_region",
+            purpose: "structure_verification",
+            verification_from: { x: -52, y: 69, z: 4 },
+            verification_to: { x: -48, y: 71, z: 4 },
+            expected_block: "minecraft:stone_bricks",
+            freshness_requirement_ms: 5_000,
+          },
+          capabilityId: HELIX_MINECRAFT_SPATIAL_REGION_INSPECT_CAPABILITY,
+          arguments: {
+            purpose: "structure_verification",
+            verification_from: { x: -52, y: 69, z: 4 },
+            verification_to: { x: -48, y: 71, z: 4 },
+            expected_block: "minecraft:stone_bricks",
+            freshness_requirement_ms: 5_000,
+          },
+        },
+        {
+          probe: {
             kind: "line_of_sight",
             position: { x: 12.5, y: 64, z: -3.25 },
           },
@@ -894,7 +912,7 @@ describe("Helix MCP Minecraft action boundary", () => {
         },
       });
       expect(missingPosition.isError).toBe(true);
-      expect(executeProbe).toHaveBeenCalledTimes(12);
+      expect(executeProbe).toHaveBeenCalledTimes(13);
 
       const result = await connection.client.callTool({
         name: "helix_minecraft_player_action",

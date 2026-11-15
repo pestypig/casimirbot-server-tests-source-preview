@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterEach, expect, it, vi } from "vitest";
-import { buildHelixAccountCapabilityPolicy } from "@shared/helix-account-session";
+import { buildHelixAccountCapabilityPolicy, buildHelixSharedRealtimeRoomsExperimentPolicy } from "@shared/helix-account-session";
 import { nativeHostedRoomAttachmentSchema } from "@shared/helix-native-hosted-room-mission";
 import { REVIEWED_ROOM_INSTRUCTION_TTL_MS } from "@shared/helix-hosted-room-instruction";
 import { ReviewedRoomInstructionService } from "../reviewed-room-instruction";
@@ -51,6 +51,13 @@ it("moves exact reviewed text over authenticated routes while options and approv
   const retry = await f.approve().expect(200);
   expect(retry.body.transfer_ref).toBe(saved.body.transfer_ref); expect(retry.body.expires_at).toBe(saved.body.expires_at);
   expect((await request(f.app).post("/api/v1/rooms/owner-instruction").send(f.signRead())).body.transfer_ref).toBe(saved.body.transfer_ref);
+});
+
+it("accepts an opted-in ordinary room owner without a developer account", async () => {
+  const f = await fixture();
+  f.status.account_policy = buildHelixSharedRealtimeRoomsExperimentPolicy("user");
+  expect((await request(f.app).get(f.path).expect(200)).body.captures).toEqual([f.capture]);
+  expect((await f.approve().expect(200)).body).toMatchObject({ raw_content_included: false });
 });
 
 it("caps the transfer deadline at the current attachment expiry", async () => {

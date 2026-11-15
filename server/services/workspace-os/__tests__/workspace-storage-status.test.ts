@@ -101,6 +101,28 @@ describe("Workspace OS storage status", () => {
     expect(serialized).not.toMatch(/[A-Za-z]:\\\\|C:\\Users/);
   });
 
+  it("shows temporary solar downloads separately from durable local sources", async () => {
+    const status = await buildHelixWorkspaceStorageStatus(
+      { profile_id: "profile-solar" },
+      { env: { CASIMIR_DESKTOP_HOST: "1" },
+        inspectSolarCache: async () => ({ root: "C:\\private\\solar-observations",
+          bytes: 70, requestBytes: 20, retainedBytes: 50, otherBytes: 0,
+          retainedStoreBytes: { "solar-source-images": 25, "rob-pfss-acquisitions": 25 },
+          maxBytes: 512_000_000, freeBytes: 2_000_000_000, busy: false,
+          requests: [{id:"request-abc123",bytes:20,modifiedAt:"2026-06-12T12:00:00Z"}],
+          scienceRunAllowed: false }),
+      },
+    );
+    expect(status.records.find(record => record.artifact_id === "star_watcher.solar_download_requests"))
+      .toMatchObject({ size_bytes: 20, storage_backend: "desktop_local",
+        diagnostics: { request_count: 1, automatic_eviction: false } });
+    expect(status.records.find(record => record.artifact_id === "star_watcher.solar_retained_sources"))
+      .toMatchObject({ size_bytes: 50,
+        diagnostics: { exact_replay_mcp: "helix_solar_time_playback_retained_get",
+          source_hashes_verified: false } });
+    expect(JSON.stringify(status)).not.toContain("C:\\private");
+  });
+
   it("serves sanitized storage route JSON", async () => {
     const response = await request(buildApp())
       .get("/api/workspace-os/storage/status?thread_id=storage%3Atest")

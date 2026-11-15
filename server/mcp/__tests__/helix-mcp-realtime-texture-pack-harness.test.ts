@@ -72,11 +72,20 @@ describe("Helix MCP Realtime Texture Pack harness", () => {
     expect(realtimeTexturePackHarnessStore.poll(profileId, "texture-session:mcp").commands).toHaveLength(1);
   });
 
-  it("rejects public user principals even when OAuth scopes are present", async () => {
+  it("omits developer-only texture controls from ordinary discovery even with OAuth scopes", async () => {
     const { client } = await connect("user");
-    const result = await client.callTool({ name: "helix_realtime_texture_pack_inspect", arguments: {} });
-    expect(result.isError).toBe(true);
-    expect((result.structuredContent as any).error).toBe("developer_account_required");
+    const catalog = await client.listTools();
+    expect(catalog.tools.map((tool) => tool.name)).not.toContain("helix_realtime_texture_pack_inspect");
+    expect(catalog.tools.map((tool) => tool.name)).not.toContain("helix_realtime_texture_pack_control");
+    expect(catalog.tools.map((tool) => tool.name)).not.toContain("helix_realtime_texture_pack_visual_direction_control");
+    let denied = false;
+    try {
+      const result = await client.callTool({ name: "helix_realtime_texture_pack_inspect", arguments: {} });
+      denied = result.isError === true;
+    } catch {
+      denied = true;
+    }
+    expect(denied).toBe(true);
   });
 
   it("queues a sanitized revision-checked visual-direction command", async () => {

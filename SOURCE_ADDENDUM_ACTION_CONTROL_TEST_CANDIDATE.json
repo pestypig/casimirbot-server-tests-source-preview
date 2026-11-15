@@ -1,0 +1,34 @@
+{
+  "schema": "casimirbot.action_control_test_candidate.v1",
+  "observed_at": "2026-11-15T02:02:46.051533+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Exact dirty-source hashes; not a clean committed freeze.",
+  "files": [
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-action-control.test.ts",
+      "canonical_sha256": "d09149ec93be7096d398347d22d910b20017522c11b01deaf1f537aea5cbda4d",
+      "export_sha256": "16346a34f3aac84ff8299bd18e6245c1b26a6d3fb532d70e6f8da2f44a099d68",
+      "previous_export_sha256": "18be67740083568ae3a98e45b124ce1c1107839258e3b8c4ca45f3de03d6151e",
+      "transformation": "CRLF to LF only",
+      "bytes": 15822
+    }
+  ],
+  "scope": "Two missing-emergency-stop-receipt regression cases in the existing action-control test. Confirm no fallback through ordinary workflow control and no awaited observation when the dedicated stop returns no request.",
+  "qualification": {
+    "related_tests": 45,
+    "new_regressions_reproduced": 2,
+    "reviewed_production_diagnostics": 0,
+    "full_dependency_typecheck": "still fails",
+    "remaining_dependency_diagnostics": 55
+  },
+  "rights_review": "Synthetic first-party regression tests in an already selected test file; no new imports, third-party source, personal data or live credentials.",
+  "dependencies": "Existing test imports unchanged. Private action gateway and authority implementations are not added; this preview is not a standalone runnable suite.",
+  "limits": [
+    "Synthetic source evidence, not installed or attended Minecraft acceptance.",
+    "No game action, consent or program authority is granted.",
+    "Source freeze, publication approval and coordinated release remain pending."
+  ],
+  "published": false,
+  "source_frozen": false
+}

@@ -54,6 +54,13 @@ const routeContract = (allowed: string[], forbidden: string[] = []) => ({
 });
 
 describe("Helix Ask tool-family contract registry", () => {
+  it("keeps physics glyph configuration and inspect observations on the workstation path without direct receipt terminals", () => {
+    for (const toolName of ["physics-glyphs.inspect", "physics-glyphs.command", "physics_glyphs.command"]) {
+      expect(resolveToolFamilyContract({ toolName })).toMatchObject({ toolFamily: "workstation", requiredReentry: true,
+        requiresGoalSatisfaction: true, defaultAssistantAnswer: false, defaultTerminalEligible: false,
+        allowedTerminalKinds: ["model_synthesized_answer"] });
+    }
+  });
   it("has a concrete default contract for every shared tool family", () => {
     expect(Object.keys(TOOL_FAMILY_DEFAULT_CONTRACTS).sort()).toEqual([...activeParityToolFamilies].sort());
 

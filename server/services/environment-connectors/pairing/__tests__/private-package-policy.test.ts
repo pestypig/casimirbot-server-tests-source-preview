@@ -113,7 +113,7 @@ describe("private package pairing and device policy", () => {
   });
   it("rejects expired policy independently of the longer device credential TTL", async () => {
     const device = await paired();
-    await expect(authenticateEnvironmentConnectorDevice({ bearerToken: device.deviceCredential, requiredScope: "health.write", now: new Date("2026-10-01T00:00:00Z") }))
+    await expect(authenticateEnvironmentConnectorDevice({ bearerToken: device.deviceCredential, requiredScope: "health.write", now: new Date("2026-10-27T00:00:00Z") }))
       .rejects.toMatchObject({ code: "package_policy_unavailable" });
   });
   it("fences an unmarked existing generic device when private mode is enabled", async () => {

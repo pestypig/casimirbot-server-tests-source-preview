@@ -7,7 +7,10 @@ import {
   releaseSharedRealtimeRoomSpeakerFloor,
   reserveSharedRealtimeRoomRuntime,
 } from "../runtime-registry";
-import { resolveRealtimeRoomTurnActorContext } from "../turn-actor-context";
+import { revalidateRealtimeRoomTurnActorContext,
+  resolveRealtimeRoomTurnActorContext } from "../turn-actor-context";
+import { issuedDiscordVoiceBridgeTickets } from
+  "../../../discord/discord-voice-bridge-issuance";
 import {
   createReadySharedRealtimeRoom,
   createSharedRealtimeRoomTestApp,
@@ -17,10 +20,12 @@ import {
 
 describe("Realtime room turn actor context", () => {
   beforeEach(async () => {
+    issuedDiscordVoiceBridgeTickets.resetForTests();
     await resetSharedRealtimeRoomRouteTestState();
   });
 
   afterEach(async () => {
+    issuedDiscordVoiceBridgeTickets.resetForTests();
     await resetSharedRealtimeRoomRouteTestState();
   });
 
@@ -94,6 +99,26 @@ describe("Realtime room turn actor context", () => {
       resolution: "resolved",
       resolution_source: "active_speaker_floor",
     });
+
+    // The existing GPT Live bridge combines Discord voices. A floor holder
+    // cannot be used as the actor for that mixed model transcript, including
+    // after the bridge ticket expires or is consumed.
+    const mixedSession = "realtime:turn-actor";
+    expect(issuedDiscordVoiceBridgeTickets.record({
+      ticket: `${"a".repeat(120)}.${"b".repeat(43)}`,
+      expiresAt: new Date(31_040).toISOString(),
+      realtimeSessionId: mixedSession, providerCallRef: "provider:turn-actor",
+      requesterRef: "requester:owner", accountProfileId: owner.profileId,
+      roomId, invitationId: "discord_voice:turn-actor",
+    }, 1_040)).not.toBeNull();
+    expect(await revalidateRealtimeRoomTurnActorContext(guestSpeaker!, 1_041)).toBe(false);
+    expect(await resolveRealtimeRoomTurnActorContext({
+      threadId: `helix-ask:room:${roomId}`,
+      requesterProfileId: owner.profileId,
+      realtimeSessionId: mixedSession,
+      nowMs: 1_041,
+    })).toMatchObject({ participant_id: null, resolution: "unavailable" });
+    issuedDiscordVoiceBridgeTickets.clearForSession(mixedSession);
 
     releaseSharedRealtimeRoomSpeakerFloor({
       roomId,

@@ -11,11 +11,88 @@ import {
   subscribeStagePlayGoalContextChanges,
 } from "../../../stage-play/stage-play-goal-context-store";
 import { buildHelixRealtimeStagePlayContextPack } from "../context-pack";
+import {
+  createLiveAnswerEnvironment,
+  resetLiveAnswerEnvironments,
+  updateLiveAnswerEnvironment,
+} from "../../../situation-room/live-answer-environment-store";
 
 describe("Realtime Stage Play context pack", () => {
   beforeEach(() => {
     resetStagePlayLiveSourceConversationStoreForTest();
     resetStagePlayGoalContextStoreForTest();
+    resetLiveAnswerEnvironments();
+  });
+
+  it("admits a protected hosted observation only for an exact source binding", () => {
+    const nowMs = Date.parse("2026-10-27T12:00:00.000Z");
+    const observation = { ref: "snapshot:hosted", summary: "Measured world: player at spawn",
+      observed_at_ms: nowMs - 500, evidence_refs: ["snapshot:hosted"] };
+    const base = { realtimeSessionId: "realtime:hosted", threadId: "helix-ask:desktop",
+      nowMs, authorizedProtectedObservation: observation };
+    const unbound = buildHelixRealtimeStagePlayContextPack(base);
+    const bound = buildHelixRealtimeStagePlayContextPack({ ...base,
+      sourceBinding: { shared_context_mode: "hosted_discord_minecraft",
+        room_id: "shared_realtime_room:exact",
+        binding_id: "room_source_binding:exact" } });
+    expect(JSON.stringify(unbound)).not.toContain("player at spawn");
+    expect(JSON.stringify(bound)).toContain("player at spawn");
+  });
+
+  it("does not use generic room situation data when a hosted Minecraft read is missing", () => {
+    const nowMs = Date.parse("2026-10-27T12:00:05.000Z");
+    const threadId = "helix-ask:room:room:party-a";
+    const environment = createLiveAnswerEnvironment({
+      thread_id: threadId,
+      created_turn_id: "turn:hosted",
+      objective: "Unapproved world objective",
+      room_id: "room:party-a",
+      source_ids: ["minecraft:generic"],
+      now: "2026-10-27T12:00:00.000Z",
+    }).environment;
+    updateLiveAnswerEnvironment({
+      environment_id: environment.environment_id,
+      reason: "source_event",
+      line_values: {
+        situation: {
+          value: "Generic room says a player is at spawn.",
+          evidence_refs: ["world-event:generic"],
+        },
+      },
+      now: "2026-10-27T12:00:02.000Z",
+    });
+    const sourceBinding = {
+      shared_context_mode: "hosted_discord_minecraft",
+      room_id: "room:party-a",
+      binding_id: "room_source_binding:exact",
+    };
+    const base = { realtimeSessionId: "realtime:hosted", threadId, nowMs, sourceBinding };
+    const noProtectedRead = buildHelixRealtimeStagePlayContextPack(base);
+    expect(noProtectedRead.environment_situation).toEqual([]);
+    expect(JSON.stringify(noProtectedRead)).not.toContain("Generic room says a player is at spawn.");
+    expect(JSON.stringify(noProtectedRead)).not.toContain("world-event:generic");
+    expect(JSON.stringify(noProtectedRead)).not.toContain("Unapproved world objective");
+
+    const protectedObservation = {
+      ref: "snapshot:hosted",
+      summary: "Protected read: player at village",
+      observed_at_ms: nowMs - 500,
+      evidence_refs: ["snapshot:hosted"],
+    };
+    const admitted = buildHelixRealtimeStagePlayContextPack({
+      ...base,
+      authorizedProtectedObservation: protectedObservation,
+    });
+    expect(admitted.environment_situation).toEqual([
+      expect.objectContaining({ summary: "Protected read: player at village" }),
+    ]);
+    expect(JSON.stringify(admitted)).not.toContain("world-event:generic");
+    const incompleteBinding = buildHelixRealtimeStagePlayContextPack({
+      ...base,
+      sourceBinding: { shared_context_mode: "hosted_discord_minecraft", room_id: "room:party-a" },
+      authorizedProtectedObservation: protectedObservation,
+    });
+    expect(incompleteBinding.environment_situation).toEqual([]);
   });
 
   it("selects bounded fresh context, rejects stale refs, and excludes unsafe identity", () => {
@@ -222,5 +299,126 @@ describe("Realtime Stage Play context pack", () => {
       "ask:current-answer",
     ]));
     expect(context.evidence_refs.length).toBeLessThanOrEqual(context.limits.max_evidence_refs);
+  });
+
+  it("projects only fresh measured lines from the exact room into GPT Live context", () => {
+    const nowMs = Date.parse("2026-07-16T12:00:05.000Z");
+    const threadId = "helix-ask:room:room:party-a";
+    const own = createLiveAnswerEnvironment({
+      thread_id: threadId,
+      created_turn_id: "turn:own",
+      objective: "Observe the Minecraft party",
+      room_id: "room:party-a",
+      source_ids: ["minecraft:own"],
+      now: "2026-07-16T12:00:00.000Z",
+    }).environment;
+    const other = createLiveAnswerEnvironment({
+      thread_id: threadId,
+      created_turn_id: "turn:other",
+      objective: "Another world",
+      room_id: "room:party-b",
+      source_ids: ["minecraft:other"],
+      now: "2026-07-16T12:00:01.000Z",
+    }).environment;
+    updateLiveAnswerEnvironment({
+      environment_id: own.environment_id,
+      reason: "source_event",
+      line_values: {
+        situation: {
+          value: "Two players are near a village.",
+          evidence_refs: ["world-event:own"],
+        },
+      },
+      now: "2026-07-16T12:00:02.000Z",
+    });
+    updateLiveAnswerEnvironment({
+      environment_id: other.environment_id,
+      reason: "source_event",
+      line_values: {
+        situation: {
+          value: "A player is in the Nether.",
+          evidence_refs: ["world-event:other"],
+          source_event_ids: ["world-event:other"],
+        },
+      },
+      now: "2026-07-16T12:00:03.000Z",
+    });
+
+    const fresh = buildHelixRealtimeStagePlayContextPack({
+      realtimeSessionId: "realtime:party",
+      threadId,
+      nowMs,
+    });
+    expect(fresh.environment_situation).toEqual([
+      expect.objectContaining({
+        summary: "Situation: Two players are near a village.",
+        evidence_refs: expect.arrayContaining(["world-event:own"]),
+      }),
+    ]);
+    expect(fresh.evidence_refs).toContain("world-event:own");
+    expect(JSON.stringify(fresh)).not.toContain("A player is in the Nether");
+    expect(JSON.stringify(fresh)).not.toContain("world-event:other");
+    expect(fresh.limits.max_environment_lines).toBe(4);
+    expect(fresh.answer_authority).toBe(false);
+
+    updateLiveAnswerEnvironment({
+      environment_id: own.environment_id,
+      reason: "source_event",
+      line_values: {
+        resources: {
+          value: "Nearby chest label password=sample-private-value",
+          evidence_refs: ["world-event:chest", "key-abcdefghijklmnop123456"],
+        },
+      },
+      now: "2026-07-16T12:00:04.000Z",
+    });
+    const redacted = buildHelixRealtimeStagePlayContextPack({
+      realtimeSessionId: "realtime:party",
+      threadId,
+      nowMs,
+    });
+    expect(redacted.environment_situation.some((line) => line.summary.includes("[redacted]"))).toBe(true);
+    expect(JSON.stringify(redacted)).not.toContain("sample-private-value");
+    expect(JSON.stringify(redacted)).not.toContain("key-abcdefghijklmnop123456");
+
+    const stale = buildHelixRealtimeStagePlayContextPack({
+      realtimeSessionId: "realtime:party",
+      threadId,
+      nowMs: nowMs + 3 * 60_000,
+    });
+    expect(stale.environment_situation).toEqual([]);
+    expect(stale.rejected_refs).toContainEqual({
+      ref: `environment:${own.environment_id}:situation`,
+      reason: "stale",
+    });
+  });
+
+  it("does not use the default Minecraft room for an incomplete room thread", () => {
+    const nowMs = Date.parse("2026-07-16T12:00:05.000Z");
+    const environment = createLiveAnswerEnvironment({
+      thread_id: "helix-ask:room:",
+      created_turn_id: "turn:incomplete",
+      objective: "Wrong default room",
+      room_id: "room:minecraft-minehut",
+      now: "2026-07-16T12:00:00.000Z",
+    }).environment;
+    updateLiveAnswerEnvironment({
+      environment_id: environment.environment_id,
+      reason: "source_event",
+      line_values: {
+        situation: {
+          value: "An unrelated Minecraft world is active.",
+          evidence_refs: ["world-event:unrelated"],
+        },
+      },
+      now: "2026-07-16T12:00:01.000Z",
+    });
+    const pack = buildHelixRealtimeStagePlayContextPack({
+      realtimeSessionId: "realtime:incomplete-room",
+      threadId: "helix-ask:room:",
+      nowMs,
+    });
+    expect(pack.environment_situation).toEqual([]);
+    expect(JSON.stringify(pack)).not.toContain("An unrelated Minecraft world");
   });
 });

@@ -152,9 +152,19 @@ it('requires scope before storage access',async()=>{
     expect(result.structuredContent).toBeUndefined();expect(JSON.stringify(result._meta)).toContain(SOLAR_RESEARCH_READ_SCOPE);
   });expect(read).not.toHaveBeenCalled();expect(put).not.toHaveBeenCalled();
 });
-it.each(['unconfigured','public','attenuated','device'])('does not advertise magnetic bundle on %s surface',async mode=>{
-  const actor=principal();if(mode==='public')actor.accountType='user';
-  if(mode==='public'||mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+it('advertises and reads an owner bundle for a research-scoped user',async()=>{
+  vi.stubGlobal('crypto',webcrypto);
+  const actor=principal();actor.accountType='user';actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+  const {read,put}=await transport(actor,async client=>{
+    expect((await client.listTools()).tools.some(item=>item.name===SOLAR_MAGNETIC_BUNDLE_EVIDENCE_DESCRIPTOR.mcp_tool_name)).toBe(true);
+    const result=await call(client);
+    expect(result.isError,JSON.stringify(result)).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({bundleId,scientificAdmission:false});
+  });
+  expect(read).toHaveBeenCalledOnce();expect(put).toHaveBeenCalledOnce();
+});
+it.each(['unconfigured','attenuated','device'])('does not advertise magnetic bundle on %s surface',async mode=>{
+  const actor=principal();if(mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
   const {read,put}=await transport(actor,async client=>{
     expect((await client.listTools()).tools.some(item=>item.name===SOLAR_MAGNETIC_BUNDLE_EVIDENCE_DESCRIPTOR.mcp_tool_name)).toBe(false);
   },{omitReader:mode==='unconfigured',device:mode==='device'});

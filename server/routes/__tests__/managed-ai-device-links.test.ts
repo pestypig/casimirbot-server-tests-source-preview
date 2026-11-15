@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { migration026 } from "../../db/migrations/026_helix_accounts";
 import { migration125 } from "../../db/migrations/125_managed_ai_device_links";
 import { migration130 } from "../../db/migrations/130_managed_ai_device_text_consent";
+import { migration195 } from "../../db/migrations/195_managed_ai_device_voice_consent";
 import { managedAiClaimMessage, managedAiRequestMessage,
   MANAGED_AI_NATIVE_STATUS_PATH, MANAGED_AI_NATIVE_REVOKE_PATH } from "@shared/managed-ai-device-link";
 import { ManagedAiDeviceLinkStore } from "../../services/helix-account/managed-ai-device-link-store";
@@ -32,6 +33,7 @@ describe("managed AI website-to-installation boundary", () => {
       await migration026.run(client, { enablePgvector: false });
       await migration125.run(client, { enablePgvector: false });
       await migration130.run(client, { enablePgvector: false });
+      await migration195.run(client, { enablePgvector: false });
     } finally { client.release(); }
     await pool.query(`INSERT INTO helix_accounts
       (profile_id, display_name, account_type, provider)
@@ -152,6 +154,66 @@ describe("managed AI website-to-installation boundary", () => {
     expect(claim.body.scope).toBe(
       "casimir.managed_ai.status casimir.managed_ai.text");
     expect((await store.listGrants(PROFILE))[0].managedTextAuthorized).toBe(true);
+
+    const statusOnly = await store.start({
+      publicJwk: keyPair.publicKey.export({ format: "jwk" }),
+      installationLabel: "Second test computer",
+    });
+    const statusOnlyPath = `/api/managed-ai/device-links/${statusOnly.requestId}`;
+    await request(enabledApp).post(`${statusOnlyPath}/approve`)
+      .set("Host", "casimirbot.test").set("Origin", "http://casimirbot.test")
+      .set("Sec-Fetch-Site", "same-origin").set("Cookie", "test_session=owner")
+      .send({ managed_text_authorized: false }).expect(200);
+    expect((await store.inspect(statusOnly.requestId)).managedTextAuthorized).toBe(false);
+    const statusOnlyNonce = nonce();
+    const statusOnlyClaim = await request(enabledApp).post(`${statusOnlyPath}/claim`)
+      .send({ proof: { signed_at: signedAt, nonce: statusOnlyNonce,
+        signature: sign(keyPair.privateKey, managedAiClaimMessage({
+          requestId: statusOnly.requestId, signedAt, nonce: statusOnlyNonce,
+        })) } }).expect(200);
+    expect(statusOnlyClaim.body.scope).toBe("casimir.managed_ai.status");
+    expect((await store.listGrants(PROFILE)).find(grant =>
+      grant.grantId === statusOnlyClaim.body.grant_id)?.managedTextAuthorized).toBe(false);
+  });
+
+  it("keeps voice separate from text and denies a voice grant when its flag is off", async () => {
+    const first = await store.start({
+      publicJwk: keyPair.publicKey.export({ format: "jwk" }),
+      installationLabel: "Voice test computer",
+    });
+    const approve = (target: express.Express, requestId: string) =>
+      request(target).post(`/api/managed-ai/device-links/${requestId}/approve`)
+        .set("Host", "casimirbot.test").set("Origin", "http://casimirbot.test")
+        .set("Sec-Fetch-Site", "same-origin")
+        .set("Cookie", "test_session=owner");
+    await approve(app, first.requestId).send({ managed_voice_authorized: true })
+      .expect(409);
+    expect((await store.inspect(first.requestId)).state).toBe("pending");
+
+    const voiceApp = express();
+    voiceApp.use(express.json());
+    voiceApp.use("/api/managed-ai", createManagedAiDeviceLinksRouter({
+      store, enabled: () => true, voiceAuthorizationEnabled: () => true,
+      lookupSession: async () => ({ profileId: PROFILE }),
+    }));
+    await approve(voiceApp, first.requestId).send({
+      managed_voice_authorized: true, managed_text_authorized: false,
+    }).expect(200);
+    expect(await store.inspect(first.requestId)).toMatchObject({
+      managedVoiceAuthorized: true, managedTextAuthorized: false,
+    });
+    const signedAt = NOW.toISOString(), claimNonce = nonce();
+    const claim = await request(voiceApp)
+      .post(`/api/managed-ai/device-links/${first.requestId}/claim`)
+      .send({ proof: { signed_at: signedAt, nonce: claimNonce,
+        signature: sign(keyPair.privateKey, managedAiClaimMessage({
+          requestId: first.requestId, signedAt, nonce: claimNonce,
+        })) } }).expect(200);
+    expect(claim.body.scope).toBe(
+      "casimir.managed_ai.status casimir.managed_ai.voice");
+    expect((await store.listGrants(PROFILE))[0]).toMatchObject({
+      managedVoiceAuthorized: true, managedTextAuthorized: false,
+    });
   });
 
   it("rejects a status proof for native revocation and consumes a valid revoke proof once", async () => {

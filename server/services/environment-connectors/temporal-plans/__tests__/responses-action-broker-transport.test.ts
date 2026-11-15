@@ -115,6 +115,10 @@ describe("native Responses action-choice credential path", () => {
       resolveOpenAiApiKey: resolver, fetchImpl: providerFetch as typeof fetch,
     });
     try {
+      expect(await broker.responsesActionProviderKeyAvailable(expectedRef,
+        ownerSessionId)).toBe(true);
+      expect(await broker.responsesActionProviderKeyAvailable(expectedRef,
+        "account_session:22222222-2222-4222-8222-222222222222")).toBe(false);
       expect(broker.authorizeResponsesActionChoiceOnce({
         requesterRef: expectedRef, ownerSessionId, model: menu.model,
       })).toBe(true);
@@ -240,23 +244,153 @@ describe("native Responses action-choice credential path", () => {
       });
       const request = { ...menu, signal: new AbortController().signal };
       expect((await transport(request)).status).toBe(200);
-      expect(broker.responsesActionSessionState(requesterRef)).toMatchObject({
+       expect(broker.responsesActionSessionState(requesterRef, ownerSessionId)).toMatchObject({
         active: true, remainingCalls: 2, maxCalls: 3,
       });
       providerFetch.mockRejectedValueOnce(new Error("network outcome unknown"));
       expect((await transport(request)).status).toBe(502);
-      expect(broker.responsesActionSessionState(requesterRef)).toMatchObject({
+       expect(broker.responsesActionSessionState(requesterRef, ownerSessionId)).toMatchObject({
         active: true, remainingCalls: 1,
       });
       expect((await transport(request)).status).toBe(200);
       expect((await transport(request)).status).toBe(409);
       expect(providerFetch).toHaveBeenCalledTimes(3);
-      expect(broker.responsesActionSessionState(requesterRef).active).toBe(false);
+       expect(broker.responsesActionSessionState(requesterRef, ownerSessionId).active).toBe(false);
       expect(broker.authorizeResponsesActionSession({ requesterRef, ownerSessionId,
         model: menu.model, lifetimeMs: 60_000, maxCalls: 2 })).toBe(true);
       broker.revokeResponsesActionSession(requesterRef);
       expect((await transport(request)).status).toBe(409);
       expect(providerFetch).toHaveBeenCalledTimes(3);
+    } finally { await broker.close(); }
+  });
+
+  it("reserves a reviewed provider-cost ceiling before a model call and settles usage", async () => {
+    const rate = { revision: "verified-test-rate", model: menu.model,
+      serviceTier: "default" as const, inputMicrosPerMillion: 1_000_000,
+      outputMicrosPerMillion: 4_000_000, maxInputTokens: 1_000,
+      maxOutputTokens: 128, verifiedUntilMs: Date.now() + 3_600_000 };
+    const providerFetch = vi.fn(async (url: string) => url.endsWith("/input_tokens")
+      ? new Response(JSON.stringify({ object: "response.input_tokens", input_tokens: 100 }))
+      : new Response(JSON.stringify({ ...providerAnswer, model: menu.model,
+          service_tier: "default", usage: { input_tokens: 100, output_tokens: 10 } })));
+    const broker = await startDesktopProviderCredentialBroker({
+      keyring: { activeKey: randomBytes(32).toString("base64url"), retiredKeys: [] },
+      resolveOpenAiApiKey: async () => "native-test-key",
+      fetchImpl: providerFetch as typeof fetch,
+    });
+    try {
+      const requesterRef = requesterRefFor(ownerProfileId);
+      expect(broker.authorizeResponsesActionSession({ requesterRef, ownerSessionId,
+        model: menu.model, lifetimeMs: 60_000, maxCalls: 3,
+        costLimit: { maximumMicros: 700, rate } })).toBe(true);
+      const transport = createDesktopBrokerResponsesActionTransport({
+        ownerProfileId, brokerOrigin: broker.origin, brokerToken: broker.token,
+      });
+      const request = { ...menu, signal: new AbortController().signal };
+      expect((await transport(request)).status).toBe(200);
+      expect(broker.responsesActionSessionState(requesterRef, ownerSessionId).costBudget)
+        .toMatchObject({ maximumMicros: 700, settledMicros: 140,
+          heldMicros: 0, remainingMicros: 560, blocked: false });
+      expect((await transport(request)).status).toBe(409);
+      expect(providerFetch.mock.calls.filter(([url]) =>
+        url === "https://api.openai.com/v1/responses")).toHaveLength(1);
+    } finally { await broker.close(); }
+  });
+
+  it("freezes a budgeted native session when the provider outcome is unknown", async () => {
+    const rate = { revision: "verified-test-rate", model: menu.model,
+      serviceTier: "default" as const, inputMicrosPerMillion: 1_000_000,
+      outputMicrosPerMillion: 4_000_000, maxInputTokens: 1_000,
+      maxOutputTokens: 128, verifiedUntilMs: Date.now() + 3_600_000 };
+    const providerFetch = vi.fn(async (url: string) => {
+      if (url.endsWith("/input_tokens")) return new Response(JSON.stringify({
+        object: "response.input_tokens", input_tokens: 100 }));
+      throw new Error("provider outcome unknown");
+    });
+    const broker = await startDesktopProviderCredentialBroker({
+      keyring: { activeKey: randomBytes(32).toString("base64url"), retiredKeys: [] },
+      resolveOpenAiApiKey: async () => "native-test-key",
+      fetchImpl: providerFetch as typeof fetch,
+    });
+    try {
+      const requesterRef = requesterRefFor(ownerProfileId);
+      expect(broker.authorizeResponsesActionSession({ requesterRef, ownerSessionId,
+        model: menu.model, lifetimeMs: 60_000, maxCalls: 3,
+        costLimit: { maximumMicros: 1_000, rate } })).toBe(true);
+      const transport = createDesktopBrokerResponsesActionTransport({
+        ownerProfileId, brokerOrigin: broker.origin, brokerToken: broker.token,
+      });
+      const request = { ...menu, signal: new AbortController().signal };
+      expect((await transport(request)).status).toBe(502);
+      expect(broker.responsesActionSessionState(requesterRef, ownerSessionId).costBudget)
+        .toMatchObject({ heldMicros: 612, blocked: true });
+      expect(broker.responsesActionSessionState(requesterRef, ownerSessionId).active)
+        .toBe(false);
+      expect((await transport(request)).status).toBe(409);
+      expect(providerFetch.mock.calls.filter(([url]) =>
+        url === "https://api.openai.com/v1/responses")).toHaveLength(1);
+      expect(providerFetch.mock.calls.filter(([url]) =>
+        url.endsWith("/input_tokens"))).toHaveLength(1);
+    } finally { await broker.close(); }
+  });
+
+  it("does not dispatch a model call after Stop wins during credential lookup", async () => {
+    let releaseCredential!: (key: string) => void;
+    const credential = new Promise<string>(resolve => { releaseCredential = resolve; });
+    const resolver = vi.fn(async () => credential);
+    const providerFetch = vi.fn(async () => new Response(JSON.stringify(providerAnswer)));
+    const broker = await startDesktopProviderCredentialBroker({
+      keyring: { activeKey: randomBytes(32).toString("base64url"), retiredKeys: [] },
+      resolveOpenAiApiKey: resolver, fetchImpl: providerFetch as typeof fetch,
+    });
+    try {
+      const requesterRef = requesterRefFor(ownerProfileId);
+      expect(broker.authorizeResponsesActionSession({ requesterRef, ownerSessionId,
+        model: menu.model, lifetimeMs: 60_000, maxCalls: 1 })).toBe(true);
+      const transport = createDesktopBrokerResponsesActionTransport({
+        ownerProfileId, brokerOrigin: broker.origin, brokerToken: broker.token,
+      });
+      const pending = transport({ ...menu, signal: new AbortController().signal });
+      await vi.waitFor(() => expect(resolver).toHaveBeenCalledTimes(1));
+      broker.revokeResponsesActionSession(requesterRef);
+      releaseCredential("native-test-key");
+      expect((await pending).status).toBe(409);
+      expect(providerFetch).not.toHaveBeenCalled();
+    } finally { await broker.close(); }
+  });
+
+  it("rechecks exact contract approval after token counting before model dispatch", async () => {
+    const rate = { revision: "verified-test-rate", model: menu.model,
+      serviceTier: "default" as const, inputMicrosPerMillion: 1_000_000,
+      outputMicrosPerMillion: 4_000_000, maxInputTokens: 1_000,
+      maxOutputTokens: 128, verifiedUntilMs: Date.now() + 3_600_000 };
+    const providerFetch = vi.fn(async (url: string) => url.endsWith("/input_tokens")
+      ? new Response(JSON.stringify({ object: "response.input_tokens", input_tokens: 100 }))
+      : new Response(JSON.stringify(providerAnswer)));
+    const validate = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
+    const broker = await startDesktopProviderCredentialBroker({
+      keyring: { activeKey: randomBytes(32).toString("base64url"), retiredKeys: [] },
+      resolveOpenAiApiKey: async () => "native-test-key",
+      validateContractResponsesGrant: validate,
+      fetchImpl: providerFetch as typeof fetch,
+    });
+    try {
+      const requesterRef = requesterRefFor(ownerProfileId);
+      const contractRequestId = "8f3a11c8-5851-4faf-9d11-a1509c9f40f2";
+      expect(broker.authorizeResponsesActionSession({ requesterRef, ownerSessionId,
+        model: menu.model, lifetimeMs: 60_000, maxCalls: 2,
+        costLimit: { maximumMicros: 700, rate }, contractRequestId })).toBe(true);
+      const transport = createDesktopBrokerResponsesActionTransport({
+        ownerProfileId, brokerOrigin: broker.origin, brokerToken: broker.token,
+      });
+      expect((await transport({ ...menu, signal: new AbortController().signal })).status)
+        .toBe(409);
+      expect(validate).toHaveBeenCalledTimes(2);
+      expect(validate).toHaveBeenCalledWith(contractRequestId, ownerSessionId);
+      expect(providerFetch.mock.calls.filter(([url]) =>
+        url === "https://api.openai.com/v1/responses")).toHaveLength(0);
+      expect(broker.responsesActionSessionState(requesterRef, ownerSessionId).active)
+        .toBe(false);
     } finally { await broker.close(); }
   });
 
@@ -267,10 +401,10 @@ describe("native Responses action-choice credential path", () => {
     try {
       const requesterRef = requesterRefFor(ownerProfileId);
       expect(broker.authorizeResponsesActionSession({ requesterRef, ownerSessionId,
-        model: menu.model, lifetimeMs: 8 * 60 * 60_000 + 1, maxCalls: 1 })).toBe(false);
+        model: menu.model, lifetimeMs: 24 * 60 * 60_000 + 1, maxCalls: 1 })).toBe(false);
       expect(broker.authorizeResponsesActionSession({ requesterRef, ownerSessionId,
         model: menu.model, lifetimeMs: 60_000, maxCalls: 5_001 })).toBe(false);
-      expect(broker.responsesActionSessionState(requesterRef).active).toBe(false);
+       expect(broker.responsesActionSessionState(requesterRef, ownerSessionId).active).toBe(false);
     } finally { await broker.close(); }
   });
 

@@ -316,6 +316,7 @@ describe("Minecraft legacy probe normalization", () => {
         confidence: 0.9,
         details: {
           entity_count: 1,
+          entities_complete: true,
           entities: [
             {
               entity_type: "minecraft:zombie",
@@ -323,6 +324,8 @@ describe("Minecraft legacy probe normalization", () => {
               classification: "hostile",
               distance_blocks: 6.25,
               targeting_actor: true,
+              block_bounds: { min: { x: 4, y: 64, z: 2 },
+                max: { x: 4, y: 65, z: 2 } },
               health: 18,
               max_health: 20,
             },
@@ -342,6 +345,7 @@ describe("Minecraft legacy probe normalization", () => {
       },
       {
         entity_count: 1,
+        entities_complete: true,
         entities: [
           {
             entity_type: "minecraft:zombie",
@@ -349,6 +353,8 @@ describe("Minecraft legacy probe normalization", () => {
             classification: "hostile",
             distance_blocks: 6.25,
             targeting_actor: true,
+            block_bounds: { min: { x: 4, y: 64, z: 2 },
+              max: { x: 4, y: 65, z: 2 } },
             health: 18,
             max_health: 20,
           },

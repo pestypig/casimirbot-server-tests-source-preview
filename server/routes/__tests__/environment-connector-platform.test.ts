@@ -8,6 +8,10 @@ import {
   environmentConnectorPublicRouter,
 } from "../environment-connector-platform";
 import { accountSessionRouter } from "../account-session";
+import { nativeSourcePairingBroker } from
+  "../../services/shared-live-room-control/native-source-pairing-broker";
+import { reviewedIntegratedWorldId } from
+  "../../services/shared-live-room-control/private-source-ingress-grant";
 
 describe("environment connector REST boundary", () => {
   beforeEach(async () => {
@@ -119,6 +123,46 @@ describe("environment connector REST boundary", () => {
       credential_included: false,
       assistant_answer: false,
     });
+  });
+
+  it("redeems a staged hosted source only over local Fabric pairing", async () => {
+    const ownerProfileId = "profile:native-hosted-route-test";
+    const worldDirectory = "C:\\FixtureGames\\Minecraft\\saves\\fixture-world";
+    const bindingId = "room_source_binding:11111111-1111-4111-8111-111111111111";
+    const bearerToken = `helix_room_src_${"a".repeat(43)}`;
+    const staged = nativeSourcePairingBroker.stage({
+      hostedAuthority: "https://casimirbot.com",
+      localRedeemEndpoint: "http://127.0.0.1:1522/api/environment-connectors/v1/pairing/redeem",
+      ownerProfileId, worldDirectory, worldFolder: "fixture-world",
+      reviewExpiresAtMs: Date.now() + 300_000,
+      claimed: { bindingId,
+        roomId: "shared_realtime_room:22222222-2222-4222-8222-222222222222",
+        sourceId: "minecraft-source:exact", worldId: reviewedIntegratedWorldId(worldDirectory),
+        domainAdapter: "minecraft.fabric_mod.v1",
+        endpoint: "https://casimirbot.com/api/room-ingress/v1/bindings/room_source_binding%3A11111111-1111-4111-8111-111111111111",
+        bearerToken, expiresAtMs: Date.now() + 600_000 },
+    });
+    try {
+      const wrongWorld = await request(app()).post(
+        "/api/environment-connectors/v1/pairing/redeem").send({
+        pairing_code: staged.code, redemption_nonce: "n".repeat(43),
+        domain_adapter: "minecraft.fabric_mod.v1",
+        connector_kind: "minecraft.fabric_mod.v1", connector_version: "0.3.0",
+        observed_world_folder: "other save",
+      }).expect(409);
+      expect(wrongWorld.body).toMatchObject({ error: "hosted_source_pairing_mismatch",
+        credential_included: false });
+      expect(JSON.stringify(wrongWorld.body)).not.toContain(bearerToken);
+      const correct = await request(app()).post(
+        "/api/environment-connectors/v1/pairing/redeem").send({
+        pairing_code: staged.code, redemption_nonce: "n".repeat(43),
+        domain_adapter: "minecraft.fabric_mod.v1",
+        connector_kind: "minecraft.fabric_mod.v1", connector_version: "0.3.0",
+        observed_world_folder: "fixture-world",
+      }).expect(200);
+      expect(correct.body).toMatchObject({ ok: true, binding_id: bindingId,
+        plugin_config: { bearer_token: bearerToken, execution_enabled: false } });
+    } finally { nativeSourcePairingBroker.clearForOwner(ownerProfileId); }
   });
 
   it("requires exact same-origin browser context before pairing approval", async () => {

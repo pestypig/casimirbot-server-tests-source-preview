@@ -1,0 +1,168 @@
+{
+  "schema": "casimirbot.native_admission_tests_candidate.v1",
+  "observed_at": "2026-11-15T01:10:48.990348+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Exact reviewed dirty working-tree bytes; not a clean committed source freeze.",
+  "files": [
+    {
+      "path": "server/services/environment-connectors/resident-control/__tests__/companion-resident-actor-preparation.test.ts",
+      "canonical_sha256": "207e14bcc0047f48b72f4a79f7c7206bfab214221c70e036d0ff730fcd6af255",
+      "export_sha256": "207e14bcc0047f48b72f4a79f7c7206bfab214221c70e036d0ff730fcd6af255",
+      "bytes": 15512,
+      "transformation": "CRLF to LF only",
+      "dependencies": [
+        {
+          "import": "node:fs",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "node:os",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "node:path",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "vitest",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../../../local-supervisor/setup-contract-store",
+          "canonical_path": "server/services/local-supervisor/setup-contract-store.ts",
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../companion-resident-actor-preparation",
+          "canonical_path": "server/services/environment-connectors/resident-control/companion-resident-actor-preparation.ts",
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../companion-resident-session",
+          "canonical_path": "server/services/environment-connectors/resident-control/companion-resident-session.ts",
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../../events/minecraft-observed-actor-ref",
+          "canonical_path": "server/services/environment-connectors/events/minecraft-observed-actor-ref.ts",
+          "present_in_this_preview": false
+        }
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/resident-control/__tests__/companion-resident-native-mailbox.test.ts",
+      "canonical_sha256": "873fce554defa75ef8224885a95f425f776e850fd33174c05f7fe20b4a2e174b",
+      "export_sha256": "873fce554defa75ef8224885a95f425f776e850fd33174c05f7fe20b4a2e174b",
+      "bytes": 11264,
+      "transformation": "CRLF to LF only",
+      "dependencies": [
+        {
+          "import": "node:fs",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "node:os",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "node:path",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "vitest",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../../../local-supervisor/setup-contract-store",
+          "canonical_path": "server/services/local-supervisor/setup-contract-store.ts",
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../companion-resident-native-mailbox",
+          "canonical_path": "server/services/environment-connectors/resident-control/companion-resident-native-mailbox.ts",
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../companion-resident-session",
+          "canonical_path": "server/services/environment-connectors/resident-control/companion-resident-session.ts",
+          "present_in_this_preview": false
+        }
+      ]
+    },
+    {
+      "path": "server/services/environment-connectors/resident-control/__tests__/companion-resident-native-handoff.test.ts",
+      "canonical_sha256": "177af34465c4f2cc23c1b6740f173e4ebad89d996ff67484b3ba709f1811b79d",
+      "export_sha256": "177af34465c4f2cc23c1b6740f173e4ebad89d996ff67484b3ba709f1811b79d",
+      "bytes": 7622,
+      "transformation": "CRLF to LF only",
+      "dependencies": [
+        {
+          "import": "node:fs",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "node:os",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "node:path",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "vitest",
+          "canonical_path": null,
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../../../local-supervisor/setup-contract-store",
+          "canonical_path": "server/services/local-supervisor/setup-contract-store.ts",
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../companion-resident-native-handoff",
+          "canonical_path": "server/services/environment-connectors/resident-control/companion-resident-native-handoff.ts",
+          "present_in_this_preview": false
+        },
+        {
+          "import": "../companion-resident-session",
+          "canonical_path": "server/services/environment-connectors/resident-control/companion-resident-session.ts",
+          "present_in_this_preview": false
+        }
+      ]
+    }
+  ],
+  "rights_review": "Selected first-party test source under the owner-authorized MIT source policy. No copied upstream source, media, game assets or external packages in these files.",
+  "fixture_review": [
+    "Account, device, task, source and actor identifiers are constructed test fixtures; fixed room/request UUIDs are in-memory store keys, not live authorization.",
+    "Executable/package hashes and the mailbox bridge token are repeated-character fixtures. Handoff credentials are created only by the local test instance.",
+    "The world-name fixture reuses the rehearsal label reee hamtar, but no save content, real player record, server address or session secret is included.",
+    "Only fresh OS temporary directories are written/removed. Tests use mocked source reads and no game, provider or network connection.",
+    "Measured-success values are synthetic assertions, not game-result evidence."
+  ],
+  "qualification": {
+    "related_tests": 30,
+    "files_in_related_run": 4,
+    "selected_tests": 26,
+    "receipt": "native-mailbox-boundary-source-review.json",
+    "full_dependency_typecheck": "FAIL: 116 diagnostics; all eight reviewed roots have zero diagnostics."
+  },
+  "limits": [
+    "Source for inspection, not a standalone runnable suite. Relative first-party imports listed per file remain omitted from this test preview.",
+    "Node.js and Vitest are external dependencies, not bundled.",
+    "No installed/native-action, live authorization, GPT Live or public release acceptance is established."
+  ],
+  "published": false,
+  "source_frozen": false
+}

@@ -27,9 +27,17 @@ const reconcile = (app: express.Express) => request(app)
   .set("Origin", "http://casimirbot.com")
   .set("Sec-Fetch-Site", "same-origin")
   .set("Cookie", "helix_session=session%3Atest");
+const manage = (app: express.Express) => request(app)
+  .post("/api/managed-ai/checkout/manage")
+  .set("Host", "casimirbot.com")
+  .set("Origin", "http://casimirbot.com")
+  .set("Sec-Fetch-Site", "same-origin")
+  .set("Cookie", "helix_session=session%3Atest");
 const fixture = (options: {
   enabled?: boolean;
+  checkoutEnabled?: boolean;
   domainRuntime?: boolean;
+  management?: boolean;
   lookup?: (sessionId: string | null | undefined) => Promise<HelixAccountSession | null>;
 } = {}) => {
   const start = vi.fn(async () => ({
@@ -42,16 +50,34 @@ const fixture = (options: {
     state: "active", newlyIssued: true,
   }));
   const lookupSession = vi.fn(options.lookup ?? (async () => session()));
+  const lookupTestSubscriptionForTerm = vi.fn(async () => ({
+    customerId: "cus_aiOwner123", subscriptionId: "sub_aiOwner123",
+  }));
+  const listTestSubscriptionsForProfile = vi.fn(async () => ([{
+    termId: "managed_ai:stripe_invoice:in_aiPaid123",
+    subscriptionSuffix: "ner123",
+    periodEndsAt: "2026-10-01T00:00:00.000Z",
+  }]));
+  const createCancellationPortal = vi.fn(async () => ({
+    hostedUrl: "https://billing.stripe.com/p/session/test_owner123",
+  }));
   const app = express();
   app.use(express.json());
   app.use("/api/managed-ai", createManagedAiCheckoutRouter({
     enabled: () => options.enabled ?? true, starter: { start },
+    checkoutEnabled: () => options.checkoutEnabled ?? true,
     reconciler: { reconcilePaidPeriod },
+    manager: options.management ? {
+      lookupTestSubscriptionForTerm, listTestSubscriptionsForProfile,
+      createCancellationPortal,
+    } : undefined,
     privateTestOwnerProfileId: "profile:owner",
     isDomainRuntime: () => options.domainRuntime ?? true,
     lookupSession, now: () => NOW,
   }));
-  return { app, start, reconcilePaidPeriod, lookupSession };
+  return { app, start, reconcilePaidPeriod, lookupSession,
+    lookupTestSubscriptionForTerm, listTestSubscriptionsForProfile,
+    createCancellationPortal };
 };
 
 describe("site managed-AI Checkout boundary", () => {
@@ -88,6 +114,70 @@ describe("site managed-AI Checkout boundary", () => {
       .send({ checkout_session_id: "cs_test_aiPlan123" }).expect(404);
     expect(other.start).not.toHaveBeenCalled();
     expect(other.reconcilePaidPeriod).not.toHaveBeenCalled();
+  });
+
+  it("opens management only for an owner-bound sandbox AI subscription", async () => {
+    const { app, lookupTestSubscriptionForTerm, createCancellationPortal } =
+      fixture({ management: true });
+    const termId = "managed_ai:stripe_invoice:in_aiPaid123";
+    const result = await manage(app).send({ term_id: termId }).expect(200);
+    expect(result.body).toEqual({
+      schema: "casimirbot.managed_ai_management.v1",
+      hosted_url: "https://billing.stripe.com/p/session/test_owner123",
+    });
+    expect(lookupTestSubscriptionForTerm).toHaveBeenCalledWith(
+      termId, "profile:owner");
+    expect(createCancellationPortal).toHaveBeenCalledWith({
+      customerId: "cus_aiOwner123", subscriptionId: "sub_aiOwner123",
+    });
+    await manage(app).set("Origin", "http://other.example")
+      .send({ term_id: termId }).expect(403);
+    await manage(app).send({ term_id: termId,
+      customer_id: "cus_other" }).expect(400);
+    expect(createCancellationPortal).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps cancellation available when new sandbox Checkout is paused", async () => {
+    const { app, start, listTestSubscriptionsForProfile } = fixture({ management: true,
+      checkoutEnabled: false });
+    await request(app).get("/api/managed-ai/checkout/private-test-offer")
+      .set("Cookie", "helix_session=session%3Atest").expect(404);
+    await post(app).send({ tier: "ai_5", request_id: requestId })
+      .expect(404);
+    expect(start).not.toHaveBeenCalled();
+    const status = await request(app)
+      .get("/api/managed-ai/checkout/management-status")
+      .set("Cookie", "helix_session=session%3Atest").expect(200);
+    expect(status.body).toMatchObject({ available: true,
+      subscriptions: [{ termId: "managed_ai:stripe_invoice:in_aiPaid123" }] });
+    expect(listTestSubscriptionsForProfile).toHaveBeenCalledWith("profile:owner");
+    await manage(app).send({
+      term_id: "managed_ai:stripe_invoice:in_aiPaid123",
+    }).expect(200);
+  });
+
+  it("does not expose management to another profile or accept a foreign URL", async () => {
+    const other = fixture({ management: true,
+      lookup: async () => session({ profile_id: "profile:other" }) });
+    await manage(other.app).send({
+      term_id: "managed_ai:stripe_invoice:in_aiPaid123",
+    }).expect(404);
+    expect(other.lookupTestSubscriptionForTerm).not.toHaveBeenCalled();
+    await request(other.app).get("/api/managed-ai/checkout/management-status")
+      .set("Cookie", "helix_session=session%3Atest").expect(404);
+    expect(other.listTestSubscriptionsForProfile).not.toHaveBeenCalled();
+    const owner = fixture({ management: true });
+    owner.createCancellationPortal.mockResolvedValueOnce({
+      hostedUrl: "https://other.example/cancel",
+    });
+    await manage(owner.app).send({
+      term_id: "managed_ai:stripe_invoice:in_aiPaid123",
+    }).expect(503);
+    owner.lookupTestSubscriptionForTerm.mockRejectedValueOnce(
+      new ManagedAiCheckoutClaimError("subscription_not_found"));
+    await manage(owner.app).send({
+      term_id: "managed_ai:stripe_invoice:in_missing123",
+    }).expect(404);
   });
 
   it("uses the verified cookie account and returns only a pending processor link", async () => {

@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   rerankCachedScholarlyFullTextPassages,
   runScholarlyFullTextFetch,
@@ -198,5 +198,42 @@ describe("scholarly full-text source normalization", () => {
       page: 3,
       citation_label: "Probing Magnetars Using Spectral Lines with Future Telescopes, p. 3, Results",
     });
+  });
+
+  it.each([
+    { name: "usable result amid invalid entries", results: [null, 42, { downloadUrl: "https://example.org/recovered.pdf" }], recovered: true },
+    { name: "missing results", results: undefined, recovered: false },
+    { name: "null results", results: null, recovered: false },
+    { name: "non-array results", results: { downloadUrl: "https://example.org/recovered.pdf" }, recovered: false },
+  ])("handles configured CORE fallback: $name", async ({ results, recovered }) => {
+    vi.stubEnv("CORE_API_KEY", "test-core-key");
+    vi.stubEnv("UNPAYWALL_EMAIL", "");
+    const fetchedUrls: string[] = [];
+    const bytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55]);
+    try {
+      const observation = await runScholarlyFullTextFetch({
+        turnId: "test:core-fallback", query: "synthetic full text fallback",
+        sourceUrl: "https://example.org/unavailable.pdf", openAccessRecoveryAttempt: true,
+        cachePdf: false,
+        fetchImpl: async (url) => {
+          fetchedUrls.push(url);
+          if (url === "https://example.org/unavailable.pdf") return { ok: false, status: 404 };
+          if (url.startsWith("https://api.core.ac.uk/v3/search/works?")) return { ok: true, status: 200, json: async () => ({ results }) };
+          if (url === "https://example.org/recovered.pdf") return {
+            ok: true, status: 200, headers: { get: () => "application/pdf" },
+            arrayBuffer: async () => bytes.buffer,
+          };
+          throw new Error("Unexpected synthetic fetch destination");
+        },
+        extractPdfTextImpl: async () => ({ totalPages: 1, pages: [{ page: 1, text: "This synthetic full text fallback describes the test method and its expected result. It supplies enough text to exercise ordinary extraction without external services or actual paper content." }] }),
+      });
+      expect(observation.missing_requirements.some((reason) => reason.startsWith("core_request_failed:"))).toBe(false);
+      expect(fetchedUrls.some((url) => url.startsWith("https://api.core.ac.uk/v3/search/works?"))).toBe(true);
+      expect(fetchedUrls.includes("https://example.org/recovered.pdf")).toBe(recovered);
+      expect(observation.evidence_state).toBe(recovered ? "full_text_usable" : "full_text_unavailable");
+      expect(observation.pages_parsed).toBe(recovered ? 1 : 0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

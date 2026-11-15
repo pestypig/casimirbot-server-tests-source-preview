@@ -1,0 +1,43 @@
+{
+  "schema": "casimirbot.observation_state_types_candidate.v1",
+  "observed_at": "2026-11-15T01:28:06.084237+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Exact dirty-source hash; source freeze and canonical commit remain pending.",
+  "files": [
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/registry.test.ts",
+      "canonical_sha256": "d4d74c6a4cfda3f19150ab11cdbfff5b93e6c37eb2e278eb93da409426941c63",
+      "export_sha256": "d4d74c6a4cfda3f19150ab11cdbfff5b93e6c37eb2e278eb93da409426941c63",
+      "previous_export_sha256": "6424633b268469d16ae674cc7fedaf1a186631c2cf8c03c57ca911c129dd3871",
+      "transformation": "CRLF to LF only",
+      "bytes": 325054
+    }
+  ],
+  "scope": "Existing scholarly gateway test now checks the source artifact, page and exact character locator rather than a legacy placeholder citation.",
+  "rights_review": "First-party declarations/test assertions added to an already selected public source file. No external implementation, private account, credential or player data added.",
+  "qualification": {
+    "selected_gateway_tests": 20,
+    "source_typecheck_diagnostics_before": 105,
+    "source_typecheck_diagnostics_after": 89,
+    "new_diagnostics": 0,
+    "shared_emitted_javascript_identical": true,
+    "full_typecheck": "still failing"
+  },
+  "dependencies": {
+    "shared_contract_imports": [
+      "shared/helix-environment-connector.ts",
+      "shared/helix-environment-connector-conformance.ts",
+      "shared/helix-scholarly-research-observation.ts"
+    ],
+    "new_shared_imports_present_in_shared_preview": true,
+    "test_implementation": "Existing server-test imports remain subject to the preview scope; this export does not add the gateway runtime."
+  },
+  "limits": [
+    "Unpublished source proposal, not a standalone platform build or installed release.",
+    "Observation metadata and recovery suggestions grant neither action permission nor terminal-answer authority.",
+    "The fixture uses mocked HTML and checks its content-addressed citation; it is not a scholarly fact or physics validation."
+  ],
+  "published": false,
+  "source_frozen": false
+}

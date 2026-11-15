@@ -1,0 +1,41 @@
+{
+  "schema": "casimirbot.gateway_results_candidate.v1",
+  "observed_at": "2026-11-15T03:05:36.879172+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Reviewed dirty-source bytes; not a frozen commit.",
+  "files": [
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/registry.test.ts",
+      "canonical_sha256": "fa4cb763a727b0b2cdf819778d1f0a092bae4e99b3ed8c47f57f834b45c8b821",
+      "export_sha256": "98420fa5b00d6273d7b242eb152623380ec829b627be25ba4dfdee4140846a7e",
+      "previous_export_sha256": "d4d74c6a4cfda3f19150ab11cdbfff5b93e6c37eb2e278eb93da409426941c63",
+      "transformation": "CRLF to LF only",
+      "bytes": 326160
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-reasoning-role.test.ts",
+      "canonical_sha256": "05488f60c1152268020806fd434421745589454405c08ffddbce0c8a4936a0cf",
+      "export_sha256": "4c34be84c5923a394334321b4a9cd8e6dc1eecd0d27bc3c2af0d9b291b61fe51",
+      "previous_export_sha256": "de07403525aa48fa27d2acdfc419d04803a1456eb17f5b3185d3a2144f846f46",
+      "transformation": "CRLF to LF only",
+      "bytes": 8517
+    }
+  ],
+  "scope": "Optional reflection payload regression and exact custom-provider identity coverage in existing gateway tests.",
+  "qualification": {
+    "local_tests": 15,
+    "regression_reproduced": 1,
+    "remaining_dependency_diagnostics": 15,
+    "installed": false
+  },
+  "rights_review": "Bounded first-party additions to two previously selected test files, with exact preedit parity. New values are synthetic; no credentials, real account IDs, private paths or third-party source are introduced.",
+  "dependencies": "The tests require the canonical workspace. Registry already depends on the deterministic reflection tool; the added namespace import supplies a mock for an optional output. Role dependencies are injected mocks. Private implementation modules remain outside the preview.",
+  "limits": [
+    "Reflection and role receipts remain nonterminal and do not grant action authority. Missing optional calculator payloads yield an empty list; provider IDs are preserved exactly.",
+    "The private gateway implementation remains held for whole-file first-publication review.",
+    "Full compilation, source freeze, installed qualification and publication remain open."
+  ],
+  "published": false,
+  "source_frozen": false
+}

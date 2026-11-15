@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { HELIX_DEVELOPER_ACCOUNT_POLICY } from "@shared/helix-account-session";
+import { HELIX_DEVELOPER_ACCOUNT_POLICY, HELIX_USER_ACCOUNT_POLICY } from "@shared/helix-account-session";
 import { HELIX_AGENT_RUN_WRITE_SCOPE } from "@shared/contracts/helix-agent-api.v1";
 import { PRIVATE_CLOCK_MCP_TOOL, PRIVATE_CLOCK_MCP_SCOPE } from "@shared/private-clock-mcp";
 import { createHelixMcpServer } from "../helix-mcp-server";
@@ -12,11 +12,21 @@ import type { PrivateClockObserver } from "../../services/local-supervisor/priva
 import { HELIX_ENVIRONMENT_PROBE_RESULT_V1_SCHEMA, HELIX_SYSTEM_CLOCK_READ_CAPABILITY } from "@shared/helix-environment-connector";
 
 const installation = "environment_installation:11111111-1111-4111-8111-111111111111";
-const principal = (): HelixAgentApiPrincipal => ({ tenantId: "clock-fixture", issuer: HELIX_DESKTOP_MCP_ISSUER,
-  subjectId: "profile:fixture", accountProfileId: "profile:fixture", accountType: "developer", trustedDeveloperProfile: true,
-  mcpClientRef: `mcp_client:native_desktop:${"a".repeat(64)}`, scopes: new Set([PRIVATE_CLOCK_MCP_SCOPE]), tokenExpiresAt: null,
-  accountContext: { session_id: "account_session:fixture-clock", profile_id: "profile:fixture", trusted_account_session: true,
-    account_session: null, account_policy: HELIX_DEVELOPER_ACCOUNT_POLICY } });
+const principal = (): HelixAgentApiPrincipal => {
+  const now = new Date().toISOString();
+  const profile = { profile_id: "profile:fixture", display_name: "Clock fixture", email: null,
+    auth_mode: "web_auth" as const, account_type: "developer" as const,
+    provider: "external_oauth" as const, provider_alias: "test", provider_subject: "profile:fixture",
+    picture_url: null, created_at: now, updated_at: now };
+  const sessionId = "account_session:fixture-clock";
+  return { tenantId: "clock-fixture", issuer: HELIX_DESKTOP_MCP_ISSUER,
+    subjectId: profile.profile_id, accountProfileId: profile.profile_id, accountType: "developer", trustedDeveloperProfile: true,
+    mcpClientRef: `mcp_client:native_desktop:${"a".repeat(64)}`, scopes: new Set([PRIVATE_CLOCK_MCP_SCOPE]), tokenExpiresAt: null,
+    accountContext: { session_id: sessionId, profile_id: profile.profile_id, trusted_account_session: true,
+      account_session: { schema: "helix.account_session.v1", session_id: sessionId, profile,
+        account_policy: HELIX_DEVELOPER_ACCOUNT_POLICY, status: "active", memory_scope: "profile",
+        created_at: now, updated_at: now }, account_policy: HELIX_DEVELOPER_ACCOUNT_POLICY } };
+};
 const observer = () => vi.fn<Parameters<PrivateClockObserver>, ReturnType<PrivateClockObserver>>(async request => ({
   executionRef: "environment_execution:22222222-2222-4222-8222-222222222222", epoch: 1, installationRef: request.installationRef,
   result: { schema: HELIX_ENVIRONMENT_PROBE_RESULT_V1_SCHEMA, probe_request_id: request.requestId,
@@ -67,12 +77,25 @@ describe("private installed clock through MCP", () => {
       expect(s.observe.mock.calls[1][0].requestId).toBe(s.observe.mock.calls[0][0].requestId);
     } finally { await s.close(); }
   });
-  it.each(["user", "oauth", "disabled"] as const)("does not advertise to %s", async kind => {
+  it.each(["user", "oauth", "disabled", "policy-user", "session-policy-user", "session-inactive", "profile-mismatch", "native-client-missing", "trusted-flag-false"] as const)("does not advertise to %s", async kind => {
     const actor = principal(); if (kind === "user") actor.accountType = "user";
     if (kind === "oauth") actor.issuer = "external-oauth";
     if (kind === "disabled") vi.stubEnv("HELIX_PRIVATE_CLOCK_RUNTIME", "0");
+    if (kind === "policy-user") actor.accountContext.account_policy = HELIX_USER_ACCOUNT_POLICY;
+    if (kind === "session-policy-user") actor.accountContext.account_session!.account_policy = HELIX_USER_ACCOUNT_POLICY;
+    if (kind === "session-inactive") actor.accountContext.account_session!.status = "signed_out";
+    if (kind === "profile-mismatch") actor.accountContext.profile_id = "profile:other";
+    if (kind === "native-client-missing") actor.mcpClientRef = null;
+    if (kind === "trusted-flag-false") actor.trustedDeveloperProfile = false;
     const s = await connect(actor);
-    try { expect((await s.client.listTools()).tools.some(tool => tool.name === PRIVATE_CLOCK_MCP_TOOL)).toBe(false); }
+    try {
+      expect((await s.client.listTools()).tools.some(tool => tool.name === PRIVATE_CLOCK_MCP_TOOL)).toBe(false);
+      const result = await s.client.callTool({ name: PRIVATE_CLOCK_MCP_TOOL, arguments: {
+        installation_ref: installation, request_id: "request:guessed-clock-tool",
+      } });
+      expect(result.isError).toBe(true);
+      expect(s.observe).not.toHaveBeenCalled();
+    }
     finally { await s.close(); }
   });
   it.each(["scope", "session", "expired", "injected-identity"] as const)("denies %s before native dispatch", async kind => {
@@ -84,6 +107,22 @@ describe("private installed clock through MCP", () => {
       const result = await s.client.callTool({ name: PRIVATE_CLOCK_MCP_TOOL, arguments: { installation_ref: installation,
         request_id: "request:denial-fixture", ...(kind === "injected-identity" ? { accountSessionId: "other" } : {}) } });
       expect(result.isError).toBe(true); expect(s.observe).not.toHaveBeenCalled(); expect(s.put).not.toHaveBeenCalled();
+    } finally { await s.close(); }
+  });
+  it.each(["policy-revoked", "session-revoked"] as const)("rechecks %s after tool discovery", async kind => {
+    const actor = principal();
+    const s = await connect(actor);
+    try {
+      expect((await s.client.listTools()).tools.some(tool => tool.name === PRIVATE_CLOCK_MCP_TOOL)).toBe(true);
+      if (kind === "policy-revoked") actor.accountContext.account_policy = HELIX_USER_ACCOUNT_POLICY;
+      else actor.accountContext.account_session!.status = "signed_out";
+      const result = await s.client.callTool({ name: PRIVATE_CLOCK_MCP_TOOL, arguments: {
+        installation_ref: installation, request_id: "request:post-discovery-denial",
+      } });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result)).toContain("private_clock_native_identity_required");
+      expect(s.observe).not.toHaveBeenCalled();
+      expect(s.put).not.toHaveBeenCalled();
     } finally { await s.close(); }
   });
   it("does not create evidence or retry after native rejection", async () => {

@@ -1,0 +1,36 @@
+{
+  "schema": "casimirbot.current_server_reconciliation.v1",
+  "observed_at": "2026-11-15T05:04:20.043311+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Reviewed dirty source; R383 inputs plus the subsequent snapshot-boundary correction. Not a frozen commit or the exact R383 package.",
+  "files": [
+    {
+      "path": "server/services/situation-room/__tests__/environment-state-snapshot-window.test.ts",
+      "canonical_sha256": "a167922851f049e9bf5ae23e12660f476849a0f720492db83af55da6a7fcb14d",
+      "export_sha256": "a167922851f049e9bf5ae23e12660f476849a0f720492db83af55da6a7fcb14d",
+      "previous_export_sha256": null,
+      "transformation": "CRLF to LF only",
+      "bytes": 6187,
+      "first_publication_proposal": true
+    }
+  ],
+  "scope": "Refresh already-selected current server modules; separately add the reviewed synthetic snapshot-window regression test.",
+  "rights_review": "The complete 24 service deltas and complete synthetic test were reviewed as first-party code. No copied external dataset, third-party implementation, embedded credential, literal account identity or local machine path was introduced. Existing MIT scope and third-party dependency notices remain applicable.",
+  "dependency_review": "New imports use Node crypto and first-party modules. The solar-scientific-context, realtime-stage-play-dispatch-store and helix-environment-heard-sound dependencies are omitted from these selected previews pending their own first-publication review. Existing shared imports are supplied separately; Vitest is an external test dependency. This preview is not independently buildable.",
+  "qualification": {
+    "snapshot_tests": 76,
+    "snapshot_test_files": 7,
+    "regressions_reproduced": 7,
+    "complete_preview_build": false,
+    "installed": false
+  },
+  "limits": [
+    "No live credentials, runtime records, game data, model calls, pairing or consent are included or granted.",
+    "Research code and Physics Glyph contracts are source visibility, not scientific validation.",
+    "The corrected snapshot source is newer than R383 and requires a replacement private package.",
+    "Public source freeze, complete cohort qualification and coordinated publication remain pending."
+  ],
+  "published": false,
+  "source_frozen": false
+}

@@ -1,0 +1,227 @@
+{
+  "observed_at": "2026-11-15T06:03:07.340843+00:00",
+  "status": "reviewed unpublished proposal",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "scope": "29 existing test/helper files covering friend-context instruction boundaries, ordinary-account room and scoped research access, exact MCP client selection, canonical result integrity, local persistence, provider capabilities and private-clock fixture dates.",
+  "rights_review": "First-party test changes to selected files. Added fixtures are synthetic identifiers, mocked provider responses and generated local keys, not live credentials, account data, third-party content or datasets. Existing notices and omissions remain.",
+  "new_imports": [],
+  "new_omitted_dependencies": [],
+  "validation": {
+    "canonical_test_files": 28,
+    "passed": 400,
+    "pending": 4,
+    "failed": 0,
+    "scope": "Local unit/route fixtures and in-memory MCP/DB checks; test runtime policy bypass from the existing setup, test auth disabled, external DATABASE_URL empty. Not a live OAuth, signed-account or installed workflow qualification."
+  },
+  "limits": [
+    "Existing private clock policy metadata and other previously omitted dependencies remain outside this non-standalone selection.",
+    "Private source freeze, installed acceptance and public publication remain open."
+  ],
+  "files": [
+    {
+      "path": "server/__tests__/friends-voice-party-schema.test.ts",
+      "canonical_sha256": "ecde22936afa634d8fb11e124c0939e59557d3f703c8360cce6b5c4d358705f6",
+      "export_sha256": "ecde22936afa634d8fb11e124c0939e59557d3f703c8360cce6b5c4d358705f6",
+      "previous_export_sha256": "497cffc8e3d868d727dbfaaa25ddfcf51de7540b6b66e90b4014a41b78f3d18a",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/helix.ask.tool-family-contract.test.ts",
+      "canonical_sha256": "9ed5b0f3efe46ee90a933c6ad670c4fed652a9a52a44a50deaf4158687c09ce3",
+      "export_sha256": "9ed5b0f3efe46ee90a933c6ad670c4fed652a9a52a44a50deaf4158687c09ce3",
+      "previous_export_sha256": "142777c867e7435481680e2604451d3086d839efa35f06559418b06ecccbc22d",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/helix.ask.workstation-panel-tool-authority.test.ts",
+      "canonical_sha256": "03ceff251cbcf67518d72743d2326244e1e42894213de10e86c57dfec9e92b68",
+      "export_sha256": "03ceff251cbcf67518d72743d2326244e1e42894213de10e86c57dfec9e92b68",
+      "previous_export_sha256": "535715459714fc7b263717bffc69312e8d9b2fc22494763c77c63f3f34db0f7d",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/public-site-route.test.ts",
+      "canonical_sha256": "bb6102269e47b33f87f56f1f629fc2d39d1f04e37203275081029a3b789d0e5a",
+      "export_sha256": "bb6102269e47b33f87f56f1f629fc2d39d1f04e37203275081029a3b789d0e5a",
+      "previous_export_sha256": "56c6bc80387b786016de69518381dcbd93f3513028771e70612936c1a7171e32",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/db/__tests__/native-event-receipt-persistence.test.ts",
+      "canonical_sha256": "213f263abaf3317074e157ec35189847cd61749d4f0a57fdf73723877ef7ed3c",
+      "export_sha256": "213f263abaf3317074e157ec35189847cd61749d4f0a57fdf73723877ef7ed3c",
+      "previous_export_sha256": "3b43ccddeaee39abcc73b4747239d75d165cb666f1d4ea130cccc3513ad4a676",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/db/__tests__/temporal-process-restart.test.ts",
+      "canonical_sha256": "f4395c87620050ce475d9d042a13ca55dac381f95214c585da1a6fd80ed8ce63",
+      "export_sha256": "f4395c87620050ce475d9d042a13ca55dac381f95214c585da1a6fd80ed8ce63",
+      "previous_export_sha256": "9ac9e46889546aae67e98fb964b4cec1590e3fb941dcbaf72d30b0a69d4d3b8e",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-realtime-texture-pack-harness.test.ts",
+      "canonical_sha256": "0e5bcefb391cacc2c46eb0e28dd3f43a6071cb0186f29a513424fe516574bf3f",
+      "export_sha256": "0e5bcefb391cacc2c46eb0e28dd3f43a6071cb0186f29a513424fe516574bf3f",
+      "previous_export_sha256": "b994742b3a5a69f30a900c196e0aed7affe72ae4fe64ae81293e13a4afaf7061",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-solar-active-regions.test.ts",
+      "canonical_sha256": "51e5fecbf26f78cb4cc16aedeaa4539f531f435b45775f56d8e970cd290e8fec",
+      "export_sha256": "51e5fecbf26f78cb4cc16aedeaa4539f531f435b45775f56d8e970cd290e8fec",
+      "previous_export_sha256": "18ca84d85139e4ca3b963bff5e6a86d659309234ba436331375d1ac48c456535",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-solar-evidence-retrieval.test.ts",
+      "canonical_sha256": "a2a1a36041d7fdd8abb0cdae0b6d0388538abdfa0525985a59fb3b9339d1fa55",
+      "export_sha256": "a2a1a36041d7fdd8abb0cdae0b6d0388538abdfa0525985a59fb3b9339d1fa55",
+      "previous_export_sha256": "6928f2fa763402833546bf071e3e0f0d6f81a2c78b959888b6a8b8046202776f",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-solar-live-preview.test.ts",
+      "canonical_sha256": "8e9416ff0b0fb9e400274feec441d84dce6a14e5d770591a769131c82b18f8c1",
+      "export_sha256": "8e9416ff0b0fb9e400274feec441d84dce6a14e5d770591a769131c82b18f8c1",
+      "previous_export_sha256": "66b9c6b26c73644fde91f80af0a8137a9b53f45631590d70ad3775d3753afb82",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-solar-magnetic-bundle.test.ts",
+      "canonical_sha256": "b73bd2c3dedb17c639013f802cf37931d248d89cebb30babea76d2a1d5e6a4aa",
+      "export_sha256": "a7682fd6f3b77c846ecf2cf61cfa5d8f1cf21f491f3bee6f5e5015c547d2500b",
+      "previous_export_sha256": "16bd408a7367fcd9eddb25d421156a6e6163172cd8d5bb9c3d665f76a6ddca41",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-solar-registered-regions.test.ts",
+      "canonical_sha256": "7d87679f0b3de46a46336a137d5140ca6f410ac6ce616b9b5ce81b6ea186cf52",
+      "export_sha256": "7d87679f0b3de46a46336a137d5140ca6f410ac6ce616b9b5ce81b6ea186cf52",
+      "previous_export_sha256": "f0817896b48197156731fd53c215329487a04cca13ce1e5da0bab8f383151cdd",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/room-result-catalog.test.ts",
+      "canonical_sha256": "85b376b21cdddd6fc1893eb112f7447e28176272a98d3cf3010d3f7b7531ee7c",
+      "export_sha256": "85b376b21cdddd6fc1893eb112f7447e28176272a98d3cf3010d3f7b7531ee7c",
+      "previous_export_sha256": "da93384e8c8dc5b772ec18b57c391d77a421c4c8115ba1546861796f5adaadc8",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/solar-magnetic-mcp-http-catalog.test.ts",
+      "canonical_sha256": "11b5cc6e9b2b1a8997d889d00ced21c781849de0ade38e5fe47a9ca36c52846d",
+      "export_sha256": "11b5cc6e9b2b1a8997d889d00ced21c781849de0ade38e5fe47a9ca36c52846d",
+      "previous_export_sha256": "8a294f5d0c9c531b615c577470996ba62670de5a90213876f1f151a2f9af19ff",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/actions/__tests__/action-result-canonicalization.test.ts",
+      "canonical_sha256": "f39fc7e258e1f4217a0ed5b6cacd1319c282eb6ccd13821c6a1df4c727744882",
+      "export_sha256": "8a54f1a7e8a6f4086935a85f51d82a4eb724f96ca2320472b91144514f039b63",
+      "previous_export_sha256": "5489bbd55d457f418efdc53ccbe050790f52912f1c012bbd46a0f3c152d7be88",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/directory/__tests__/release-policy.test.ts",
+      "canonical_sha256": "0d6293664aa5dc0aa333a00f13a2fedc4a804ac4c349a909c5ed13ccac14253a",
+      "export_sha256": "0d6293664aa5dc0aa333a00f13a2fedc4a804ac4c349a909c5ed13ccac14253a",
+      "previous_export_sha256": "1d45d31a88d064d169cc0fb69cd689e19b03712cf714da7e1b4837cafee992b5",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/pairing/__tests__/private-package-policy.test.ts",
+      "canonical_sha256": "b145dba2aa32254337a7e6fa708fd3064118c23eac82a2a09aebadb5b07774e1",
+      "export_sha256": "b145dba2aa32254337a7e6fa708fd3064118c23eac82a2a09aebadb5b07774e1",
+      "previous_export_sha256": "290e7ba2c2e10b012e7bef5721e919d56adec32718a092b5af53dd3153aaa6b1",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/pairing/__tests__/private-policy-fixture.ts",
+      "canonical_sha256": "6d951c3f5fd67a299856aa31f966225f5283bf92e00e825f2fbcee6c758e483d",
+      "export_sha256": "6d951c3f5fd67a299856aa31f966225f5283bf92e00e825f2fbcee6c758e483d",
+      "previous_export_sha256": "247c5039f30ef1e4b950480bc39f9cf622223dc05015ce4d7e5e3cf956f80a04",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/responses-action-actor.test.ts",
+      "canonical_sha256": "df798ffccdeaad85d2220f930621297ba7350eecfa1596d9be3d4ead619536dc",
+      "export_sha256": "df798ffccdeaad85d2220f930621297ba7350eecfa1596d9be3d4ead619536dc",
+      "previous_export_sha256": "7843e578a6d918ec284f7e159b8faae3738ab02a974dc48a6308e69fc0e37e85",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/environment-connectors/temporal-plans/__tests__/temporal-successor-context.test.ts",
+      "canonical_sha256": "dfaadb18ba4498c962206b0ac7ef6b74f8069535c75b1aa1108c0db47ec825a8",
+      "export_sha256": "dfaadb18ba4498c962206b0ac7ef6b74f8069535c75b1aa1108c0db47ec825a8",
+      "previous_export_sha256": "10e720b04ab1bc7021e6fa0b803edc9a9c1a19b651934661e13344d25bb74188",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-agent-api/__tests__/full-ask-turn-executor.test.ts",
+      "canonical_sha256": "72d32101b635e858014530802f55f107ec80aaabc80d702244c7159d2418a4f9",
+      "export_sha256": "72d32101b635e858014530802f55f107ec80aaabc80d702244c7159d2418a4f9",
+      "previous_export_sha256": "297547d39540880726a23084d1dc392f858859e803392d0f16f40d7f0230a0b3",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/__tests__/language-model-policy.test.ts",
+      "canonical_sha256": "90ae67b7a2064b920b5dc6314a8d477acd4459daeb5c174c6c4f9db9931f4a09",
+      "export_sha256": "90ae67b7a2064b920b5dc6314a8d477acd4459daeb5c174c6c4f9db9931f4a09",
+      "previous_export_sha256": "29842dcd51895a85959ce31005d0c29b8211f706d1d8e692942482a032315abf",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-result-import-boundary.test.ts",
+      "canonical_sha256": "09125ffc0acffdb9709d1b7065cceebc2f830abd604cb9fe46747c0e299feac1",
+      "export_sha256": "09125ffc0acffdb9709d1b7065cceebc2f830abd604cb9fe46747c0e299feac1",
+      "previous_export_sha256": "841bdb97c89d1f58f16f26fa595e4f5d6cf9c8287adb7b5926118e8fff962bc1",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-source-local-persistence.test.ts",
+      "canonical_sha256": "90288e7a8b3781bc2cb610ab20ac03802fcc03f19ecc62239d4319612463c9df",
+      "export_sha256": "90288e7a8b3781bc2cb610ab20ac03802fcc03f19ecc62239d4319612463c9df",
+      "previous_export_sha256": "a0aa9d1d77f8c14f74c170a7d63beb0009ccc26ddae739a79643e64ba7c5f4ca",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/provider-capability-contract.test.ts",
+      "canonical_sha256": "64852c117ba8298dfaeb8cd1151262f6f629a68e4483544b3a8f8c865865b224",
+      "export_sha256": "64852c117ba8298dfaeb8cd1151262f6f629a68e4483544b3a8f8c865865b224",
+      "previous_export_sha256": "54a10bbd7d726c3b9b1b5d80afe3c1d7e044b30d0e107fa8d8d9b235fec2cba7",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/local-supervisor/__tests__/reasoning-task-binding-store.test.ts",
+      "canonical_sha256": "f1760cdb8602d7129aefd4bfd3633539c3cc484b6a192087b96c328e7279ae45",
+      "export_sha256": "f1760cdb8602d7129aefd4bfd3633539c3cc484b6a192087b96c328e7279ae45",
+      "previous_export_sha256": "c168855bf0eb31cd7262172e93e49a30d99190a6697398ea487e37e2ee64eac9",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/reviewed-room-instruction.test.ts",
+      "canonical_sha256": "c69b3e60475115cfbceeae9dd9990c30d3ea3490079d8021dd2c46e26e2d0d10",
+      "export_sha256": "c69b3e60475115cfbceeae9dd9990c30d3ea3490079d8021dd2c46e26e2d0d10",
+      "previous_export_sha256": "6da9cd492f64d1441841d00ac496ea4db87935b00074d87baef9caf424cfb3ef",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/shared-room-report-reader.test.ts",
+      "canonical_sha256": "7cf55067e07f4b2d7f893bde2ae0c35fd14bff05cf2cc646b8d960a73ac30351",
+      "export_sha256": "7cf55067e07f4b2d7f893bde2ae0c35fd14bff05cf2cc646b8d960a73ac30351",
+      "previous_export_sha256": "b8bb7451f1dddaa2fc2366f63d6ac72d10d80f1c20c3f87e67909178ea332a07",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/workspace-os/__tests__/workstation-task-manager.test.ts",
+      "canonical_sha256": "724e3889c8eafc451a526c2ecbfc941b2b57aea3562b78247f405673055e4335",
+      "export_sha256": "724e3889c8eafc451a526c2ecbfc941b2b57aea3562b78247f405673055e4335",
+      "previous_export_sha256": "69fc938b791812fda54abaf01f353eacdf3bc04a95c851ae933f4b2fca2de9e7",
+      "transformation": "CRLF to LF only"
+    }
+  ]
+}

@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { helixNativeReviewedBuildPlanSchema } from
+  "@shared/helix-native-reviewed-build-plan";
 import {
   HELIX_ENVIRONMENT_ADAPTER_ADMISSION_SCHEMA,
   type HelixEnvironmentAdapterAdmissionProjection,
@@ -33,6 +35,8 @@ import { recoverEnvironmentSessionGoal } from "../../session/recover-session-goa
 import { EnvironmentDurableGoalStore } from "../../goals/durable-goal-store";
 import { readExactEnvironmentPerceptionEvidence } from "../../temporal-plans/temporal-perception-context";
 import { withSharedRealtimeRoomTransaction } from "../../../helix-ask/realtime-room/room-store/database";
+import { verifyNativeReviewedBuildPlan } from
+  "../../../shared-live-room-control/native-reviewed-build-verification";
 import { materializeLegacyRoomSourceConnector } from "../../bindings";
 import {
   listEnvironmentConnectorCapabilityDescriptors,
@@ -954,6 +958,7 @@ describe("durable environment probe broker", () => {
     expect(accepted).toMatchObject({
       replayed: false,
       observation: {
+        environment_binding_ref: connector.environmentBindingId,
         outcome: "succeeded",
         capability_id: HELIX_MINECRAFT_INVENTORY_CHECK_CAPABILITY,
         provenance_valid: true,
@@ -1110,6 +1115,23 @@ describe("durable environment probe broker", () => {
     });
     expect(JSON.stringify(evidence)).not.toContain(lease.lease_token);
     expect(JSON.stringify(evidence)).not.toContain("credential");
+
+    await expect(readDurableEnvironmentProbeContinuationEvidence({
+      requestId: dispatched.requestId,
+      expectedPriorTurnId: "ask:durable-probe:continuation-evidence",
+      expectedRoomId: ROOM_ID,
+      expectedCapabilityId: HELIX_MINECRAFT_INVENTORY_CHECK_CAPABILITY,
+      expectedOwnerProfileId: PROFILE_ID,
+      now: new Date(NOW.getTime() + 1_000),
+    })).resolves.not.toBeNull();
+    await expect(readDurableEnvironmentProbeContinuationEvidence({
+      requestId: dispatched.requestId,
+      expectedPriorTurnId: "ask:durable-probe:continuation-evidence",
+      expectedRoomId: ROOM_ID,
+      expectedCapabilityId: HELIX_MINECRAFT_INVENTORY_CHECK_CAPABILITY,
+      expectedOwnerProfileId: "profile:other",
+      now: new Date(NOW.getTime() + 1_000),
+    })).resolves.toBeNull();
 
     const exactIdentity = {
       environmentBindingId: connector.environmentBindingId, sourceId: SOURCE_ID,
@@ -1898,6 +1920,91 @@ describe("durable environment probe broker", () => {
       resolved_subject_binding_id: subjectBindingId,
       resolved_subject_native_id: subjectNativeId,
     });
+
+    const from = { x: -52, y: 69, z: 4 };
+    const to = { x: -48, y: 71, z: 4 };
+    const block = "minecraft:stone_bricks";
+    const accepted = await submitDurableEnvironmentProbeResult({
+      claim, adapterAdmission: admission,
+      expectedDeviceId: connector.deviceId,
+      expectedEnvironmentBindingId: connector.environmentBindingId,
+      submission: {
+        schema: HELIX_ENVIRONMENT_PROBE_SUBMISSION_SCHEMA,
+        probe_attempt_id: lease.probe_attempt_id,
+        lease_token: lease.lease_token,
+        result: { ...resultFor(dispatched.requestId,
+          "All fifteen expected blocks match the surveyed region."),
+          probe_type: "spatial_region",
+          result: { details: {
+            purpose: "structure_verification",
+            center: { x: -50, y: 70, z: 4 },
+            horizontal_radius: 7, vertical_radius: 8,
+            sample_count: 3_825,
+            bounds: { min: { x: -57, y: 62, z: -3 },
+              max: { x: -43, y: 78, z: 11 } },
+            palette: [{ block, count: 3_825 }], palette_complete: true,
+            column_encoding: "relative_xz_relative_y_palette_flags_v1",
+            columns: [], columns_complete: true,
+            retained_column_count: 0, omitted_column_count: 0,
+            omitted_run_count: 0, omitted_palette_block_types: 0,
+            wire_details_json_bytes: 2_000,
+            anchors: [], anchors_complete: true,
+            retained_anchor_count: 0, omitted_anchor_count: 0,
+            fireplace_candidates: [], fireplace_candidates_complete: true,
+            retained_fireplace_candidate_count: 0,
+            omitted_fireplace_candidate_count: 0,
+            build_line_candidates: [], build_line_candidates_complete: true,
+            retained_build_line_candidate_count: 0,
+            omitted_build_line_candidate_count: 0,
+            target_geometry_verification: {
+              from, to, expected_block: block,
+              total_cells: 15, sampled_cells: 15, matching_cells: 15,
+              mismatched_cells: 0, unobserved_cells: 0,
+              mismatch_samples: [], within_survey_bounds: true,
+              complete: true, all_match: true,
+            },
+          } },
+        },
+        submitted_at: new Date(NOW.getTime() + 500).toISOString(),
+      },
+      now: new Date(NOW.getTime() + 500),
+    });
+    expect(accepted.observation).toMatchObject({ outcome: "succeeded",
+      provenance_valid: true, eligible_for_current_turn_reentry: true });
+    const continued = await readDurableEnvironmentProbeContinuationEvidence({
+      requestId: dispatched.requestId,
+      expectedPriorTurnId: "ask:first-party-room:subject",
+      expectedRoomId: ROOM_ID,
+      expectedCapabilityId: HELIX_MINECRAFT_SPATIAL_REGION_INSPECT_CAPABILITY,
+      expectedOwnerProfileId: PROFILE_ID,
+      now: new Date(NOW.getTime() + 1_000),
+    });
+    expect(continued).toMatchObject({
+      semantic_arguments: { purpose: "structure_verification",
+        verification_from: from, verification_to: to,
+        expected_block: block },
+      observation: { result: { target_geometry_verification: {
+        from, to, expected_block: block, total_cells: 15,
+        sampled_cells: 15, matching_cells: 15,
+        mismatched_cells: 0, unobserved_cells: 0,
+        complete: true, all_match: true,
+        within_survey_bounds: true } } },
+    });
+    if (!continued) throw new Error("spatial_continuation_missing");
+    expect(verifyNativeReviewedBuildPlan({
+      plan: helixNativeReviewedBuildPlanSchema.parse({
+        schema: "helix.native_reviewed_build_plan.v1",
+        regions: [{ from, to, expected_block: block }],
+      }),
+      proofs: [continued],
+      identity: { roomId: ROOM_ID,
+        environmentBindingId: connector.environmentBindingId,
+        worldId: WORLD_ID, sourceId: SOURCE_ID,
+        producerEpochRef },
+      latestMutationObservedAt: new Date(NOW.getTime() - 500).toISOString(),
+      nowMs: NOW.getTime() + 1_000,
+    })).toEqual({ verified: true,
+      evidenceRefs: [continued.observation.evidence_ref] });
   });
 
   it("recovers the frozen request and lease across a local server restart without persisting the raw lease token", async () => {

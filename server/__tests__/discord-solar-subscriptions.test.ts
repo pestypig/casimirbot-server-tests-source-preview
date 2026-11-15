@@ -71,6 +71,9 @@ describe("Discord solar delivery", () => {
       triggerSource: "opportunistic_timer" as const,
       now: new Date("2026-10-09T12:01:00Z"),
       fetchImpl: fetchMock as typeof fetch,
+      prepareReel: async () => ({ windowStartUtc: "2026-10-08T12:00:00.000Z",
+        windowEndUtc: "2026-10-09T12:00:00.000Z", record: null, bytes: null,
+        selectedEvents: 0, status: "no_admitted_movies" as const }),
     };
     expect(await sendDueDiscordSolarUpdates(input)).toMatchObject({
       due: true, observationDate: "2026-10-08", claimed: 1, delivered: 1, failed: 0,
@@ -97,6 +100,9 @@ describe("Discord solar delivery", () => {
     const input = {
       applicationId, botToken: "test-token", triggerSource: "authenticated_tick" as const, now: new Date("2026-10-09T12:01:00Z"),
       fetchImpl: fetchMock as typeof fetch,
+      prepareReel: async () => ({ windowStartUtc: "2026-10-08T12:00:00.000Z",
+        windowEndUtc: "2026-10-09T12:00:00.000Z", record: null, bytes: null,
+        selectedEvents: 0, status: "no_admitted_movies" as const }),
     };
     expect(await sendDueDiscordSolarUpdates(input)).toMatchObject({
       due: true, claimed: 1, delivered: 0, failed: 1, unavailable: false,
@@ -114,5 +120,23 @@ describe("Discord solar delivery", () => {
       triggerSource: "authenticated_tick",
       now: new Date("2026-10-09T12:01:00Z"), fetchImpl: fetchMock as typeof fetch,
     })).toMatchObject({ due: true, unavailable: true, claimed: 0, delivered: 0 });
+  });
+
+  it("does not claim the daily delivery when reel preparation fails", async () => {
+    const applicationId = "1357061614624440458";
+    const guildId = "1326743635819237398";
+    const channelId = "1328463342570045554";
+    await setDiscordSolarSubscription({ application_id: applicationId, guild_id: guildId,
+      channel_id: channelId, enabled: true });
+    const fetchMock = vi.fn(async (_url: string, options?: RequestInit) =>
+      options?.method === "HEAD"
+        ? new Response(null, { status: 200, headers: { "content-type": "video/mp4" } })
+        : new Response(null, { status: 200 }));
+    const result = await sendDueDiscordSolarUpdates({ applicationId, botToken: "test-token",
+      triggerSource: "authenticated_tick", now: new Date("2026-10-09T12:01:00Z"),
+      fetchImpl: fetchMock as typeof fetch,
+      prepareReel: async () => { throw new Error("test renderer failed"); } });
+    expect(result).toMatchObject({ due: true, unavailable: true, claimed: 0, delivered: 0 });
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
   });
 });

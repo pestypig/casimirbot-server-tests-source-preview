@@ -34,6 +34,10 @@ const principal=(accountType:'developer'|'user'):HelixAgentApiPrincipal=>({
 it('publishes both magnetic globe tools over the stateless HTTP MCP catalog for a developer',async()=>{
   const tools=await listTools(principal('developer'));
   expect(new Set(tools.map(tool=>tool.name)).size).toBe(tools.length);
+  const modelCompare=tools.find(tool=>tool.name==='helix_solar_model_observation_compare');
+  expect(modelCompare?.securitySchemes).toEqual([{type:'oauth2',scopes:[SOLAR_RESEARCH_READ_SCOPE]}]);
+  expect(JSON.stringify(modelCompare?.inputSchema)).toContain('expectedResultHash');
+  expect(JSON.stringify(modelCompare?.outputSchema)).toContain('admission');
   const inspect=tools.find(tool=>tool.name==='helix_solar_magnetic_globe_inspect');
   const show=tools.find(tool=>tool.name==='helix_solar_magnetic_globe_show');
   expect(inspect).toBeDefined();expect(show).toBeDefined();
@@ -47,9 +51,12 @@ it('publishes both magnetic globe tools over the stateless HTTP MCP catalog for 
   expect(JSON.stringify(show?.outputSchema)).toContain('viewRecipeId');
 });
 
-it('does not publish owner magnetic tools to a user account',async()=>{
+it('publishes owner magnetic tools to a user with the same OAuth boundaries',async()=>{
   const tools=await listTools(principal('user'));
-  expect(tools.some(tool=>tool.name.startsWith('helix_solar_magnetic_'))).toBe(false);
+  expect(tools.find(tool=>tool.name==='helix_solar_magnetic_bundle_get')?.securitySchemes)
+    .toEqual([{type:'oauth2',scopes:[SOLAR_RESEARCH_READ_SCOPE]}]);
+  expect(tools.find(tool=>tool.name==='helix_solar_magnetic_globe_show')?.securitySchemes)
+    .toEqual([{type:'oauth2',scopes:[HELIX_AGENT_RUN_WRITE_SCOPE,SOLAR_RESEARCH_READ_SCOPE]}]);
 });
 
 it('keeps inspect discoverable through authenticated native delegation without granting noauth show',async()=>{

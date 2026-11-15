@@ -93,9 +93,19 @@ it('returns an OAuth scope challenge before the package reader can access storag
     expect(JSON.stringify(result)).toContain('insufficient_scope');expect(JSON.stringify(result._meta)).toContain(SOLAR_RESEARCH_READ_SCOPE);
   });expect(read).not.toHaveBeenCalled();expect(put).not.toHaveBeenCalled();
 });
-it.each(['unconfigured','public','attenuated','device'])('does not advertise package reads on %s surfaces',async mode=>{
-  const actor=principal();if(mode==='public')actor.accountType='user';
-  if(mode==='public'||mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+it('reads an owner package for a research-scoped user',async()=>{
+  vi.stubGlobal('crypto',webcrypto);
+  const actor=principal();actor.accountType='user';actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+  const {read,put}=await transport(actor,async client=>{
+    expect((await client.listTools()).tools.some(t=>t.name===SOLAR_PACKAGE_EVIDENCE_DESCRIPTOR.mcp_tool_name)).toBe(true);
+    const result=await call(client);
+    expect(result.isError,JSON.stringify(result)).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({scientificAdmission:false});
+  });
+  expect(read).toHaveBeenCalledOnce();expect(put).toHaveBeenCalledOnce();
+});
+it.each(['unconfigured','attenuated','device'])('does not advertise package reads on %s surfaces',async mode=>{
+  const actor=principal();if(mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
   const {read,put}=await transport(actor,async client=>{
     expect((await client.listTools()).tools.some(t=>t.name===SOLAR_PACKAGE_EVIDENCE_DESCRIPTOR.mcp_tool_name)).toBe(false);
   },{omitReader:mode==='unconfigured',device:mode==='device'});
@@ -132,9 +142,18 @@ it('requires catalog scope before storage access and returns a typed challenge',
     expect(result.isError).toBe(true);expect(result.structuredContent).toBeUndefined();expect(JSON.stringify(result._meta)).toContain(SOLAR_RESEARCH_READ_SCOPE);
   },{reader});expect(reader.readCatalog).not.toHaveBeenCalled();expect(put).not.toHaveBeenCalled();
 });
-it.each(['read-only-source','public','attenuated','device'])('omits package catalog on %s surfaces',async mode=>{
-  const actor=principal(),reader=catalogReader();if(mode==='public')actor.accountType='user';
-  if(mode==='public'||mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+it('lists owner packages for a research-scoped user',async()=>{
+  const actor=principal(),reader=catalogReader();actor.accountType='user';actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+  await transport(actor,async client=>{
+    expect((await client.listTools()).tools.some(t=>t.name==='helix_solar_research_package_list')).toBe(true);
+    const result=await client.callTool({name:'helix_solar_research_package_list',arguments:{}});
+    expect(result.isError,JSON.stringify(result)).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({totalPackages:1,scientificAdmission:false});
+  },{reader});
+  expect(reader.readCatalog).toHaveBeenCalledOnce();
+});
+it.each(['read-only-source','attenuated','device'])('omits package catalog on %s surfaces',async mode=>{
+  const actor=principal(),reader=catalogReader();if(mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
   await transport(actor,async client=>expect((await client.listTools()).tools.some(t=>t.name==='helix_solar_research_package_list')).toBe(false),
     {reader:mode==='read-only-source'?{read:reader.read}:reader,device:mode==='device'});
   expect(reader.readCatalog).not.toHaveBeenCalled();

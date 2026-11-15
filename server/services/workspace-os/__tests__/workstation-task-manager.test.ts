@@ -159,6 +159,19 @@ describe("Workspace OS task manager", () => {
     restoreEnv();
   });
 
+  it("reports solar acquisition activity without raw paths or source bytes", async () => {
+    const snapshot = await buildHelixWorkstationTaskManagerSnapshot(
+      { thread_id: "solar:test" },
+      { ...runtimeReaders(), getSolarExportActivity: () => ({busy:true,
+          startedAtUtc:"2026-06-12T11:59:00.000Z",requestId:"request-abc123",
+          sampledBytes:4096,cacheMaxBytes:512_000_000}) },
+    );
+    expect(snapshot.processes.find(process => process.process_id === "star_watcher.solar_export"))
+      .toMatchObject({ status:"active",diagnostics:{sampled_download_bytes:4096,
+        acquisition_active:true,source_content_included:false} });
+    expect(JSON.stringify(snapshot)).not.toContain("request-abc123");
+  });
+
   it("builds a read-only sorted runtime snapshot without leaking task ids", async () => {
     process.env.LLM_POLICY = "http";
     process.env.ENABLE_LLM_LOCAL_SPAWN = "1";

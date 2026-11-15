@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { HELIX_USER_ACCOUNT_POLICY } from "@shared/helix-account-session";
+import { HELIX_PUBLIC_UI_WORKSTATION_CAPABILITY_IDS, isHelixUserWorkstationControlVisible } from "@shared/helix-account-session";
 import { HELIX_PUBLIC_UI_SURFACE_CATALOG } from "@shared/helix-public-ui-affordance";
+import { HELIX_PUBLIC_UI_CONTROL_CATALOG } from "@shared/helix-public-ui-control-catalog.generated";
 import {
   auditHelixPublicUiControlBindings,
   auditHelixPublicUserUiCapabilities,
@@ -16,7 +17,7 @@ describe("Helix public-user UI capability audit", () => {
     expect(audit.orphan_capability_ids).toEqual([]);
     expect(audit.control_binding_failures).toEqual([]);
     expect(audit.rows.map((row) => row.capability_id).sort()).toEqual(
-      [...HELIX_USER_ACCOUNT_POLICY.allowed_workstation_capabilities].sort(),
+      [...HELIX_PUBLIC_UI_WORKSTATION_CAPABILITY_IDS].sort(),
     );
   });
 
@@ -88,7 +89,9 @@ describe("Helix public-user UI capability audit", () => {
     const catalog = buildHelixPublicUiAgentCatalog();
     expect(catalog.schema).toBe("helix.public_ui_agent_catalog.v1");
     expect(catalog.account_type).toBe("user");
-    expect(catalog.controls).toHaveLength(398);
+    expect(catalog.controls).toEqual(HELIX_PUBLIC_UI_CONTROL_CATALOG.filter((control) =>
+      isHelixUserWorkstationControlVisible(control.control_id)));
+    expect(HELIX_PUBLIC_UI_CONTROL_CATALOG.length - catalog.controls.length).toBe(29);
     expect(catalog.capabilities).toHaveLength(audit.rows.length);
     expect(catalog.orphan_capability_ids).toEqual([]);
     expect(catalog.control_binding_failures).toEqual([]);

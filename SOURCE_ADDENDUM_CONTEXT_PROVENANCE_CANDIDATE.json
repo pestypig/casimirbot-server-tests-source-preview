@@ -1,0 +1,33 @@
+{
+  "schema": "casimirbot.context_provenance_candidate.v1",
+  "observed_at": "2026-11-15T02:27:42.865424+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Reviewed dirty-source bytes; not a frozen commit.",
+  "files": [
+    {
+      "path": "server/__tests__/situation-context-stage-play-provenance.test.ts",
+      "canonical_sha256": "e30562dbea9a562b4d8c5ac248db406f74a348a5ff8c5ba351e1c4b2969cd7e3",
+      "export_sha256": "e30562dbea9a562b4d8c5ac248db406f74a348a5ff8c5ba351e1c4b2969cd7e3",
+      "previous_export_sha256": null,
+      "transformation": "CRLF to LF only",
+      "bytes": 4144
+    }
+  ],
+  "scope": "Preserve selected visual graph observation references and retain narrow types for source-window freshness and compact event-query inputs.",
+  "qualification": {
+    "local_tests": 15,
+    "regression_reproduced": 1,
+    "remaining_dependency_diagnostics": 43,
+    "installed": false
+  },
+  "rights_review": "Existing first-party service updates plus a newly authored synthetic regression. Full new test reviewed: no account IDs, private paths, credentials, third-party fixtures or actual image bytes. No additional packages or live model calls.",
+  "dependencies": "The synthetic test imports the turn router, live observation store, source window and visual snapshot store; all four are already selected in the server preview. The test preview requires the canonical workspace to execute and is not standalone.",
+  "limits": [
+    "Read-only context references do not grant action, pairing or participant consent.",
+    "Wider typecheck, installed qualification and source freeze remain open.",
+    "Physics Glyph client-transport implementation is held separately for whole-file first-publication review."
+  ],
+  "published": false,
+  "source_frozen": false
+}

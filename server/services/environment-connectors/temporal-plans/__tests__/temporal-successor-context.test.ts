@@ -49,6 +49,7 @@ it("withholds a fresh checkpoint after resident expiry or either action is cance
     await db.query(`INSERT INTO helix_environment_events VALUES
       ('event:running',$1,$2,$3,$4,'player_embodiment','workflow:test',now(),1)`,
     [JSON.stringify({ source_id: plan.identity.source_id, room_id: "room:test",
+      workflow_ref: "workflow:test",
       world_id: "world:test", attributes: { workflow_measurements: {
         sequence_id: fixture.artifact.arguments.sequence_id,
         checkpoint_settlements: [{ checkpoint_id: "checkpoint:compiled-walk" }],

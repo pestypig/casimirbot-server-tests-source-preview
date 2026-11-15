@@ -1,0 +1,185 @@
+{
+  "observed_at": "2026-11-15T06:19:30.694448+00:00",
+  "status": "reviewed unpublished non-standalone proposal",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "scope": "15 room and binding test files: stream membership cutoff and passive acknowledgement, same-node reservation recovery, exact world/task revalidation, consent/actor boundaries, ordinary-account approved reports and attributed result presentation.",
+  "rights_review": "First-party test changes. New authority values and keys are generated synthetic fixtures; external media URLs are mock inputs, not fetched or redistributed content. Existing public fixture literals/notices retained. No private runtime artifacts exported.",
+  "validation": {
+    "observed_at": "2026-11-15T06:19:30.257386+00:00",
+    "status": "pass_after_focused_fixture_correction",
+    "initial_passed": 277,
+    "initial_failed": 3,
+    "initial_result": "current-room-small-results.json",
+    "focused_retry": "room-test-fixture-retry-results.json",
+    "focused_retry_passed": 23,
+    "passed": 280,
+    "failed": 0,
+    "skipped": 0,
+    "method": "Replace complete assertion lists only for files rerun after reviewed test-only corrections. Preserve the initial failed run; separate related-only retry files are not double-counted.",
+    "runtime_modified": false
+  },
+  "test_scope": "Local mocked/in-memory route and gateway fixtures, test auth/runtime policy bypass and external DB disabled. Not installed, signed-account, hosted provider, live payment, worker-attested audio, or game acceptance.",
+  "new_imports": [
+    {
+      "path": "server/__tests__/situation-room.minecraft-world-event-ingest.test.ts",
+      "import": "../services/helix-ask/realtime-session/context-pack",
+      "dependency": "server/services/helix-ask/realtime-session/context-pack.ts",
+      "selected_in": [],
+      "sha256": "cf7c71bc5c665b992257175e60eb5585814a06521654270681782db9d09403cb"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-participant-route.test.ts",
+      "import": "../../../helix-social/friend-stream-store",
+      "dependency": "server/services/helix-social/friend-stream-store.ts",
+      "selected_in": [],
+      "sha256": "b3e8cf963ffb9a94ef434610328cfd291ac9fa790bacb819d45b5e0bdae57a2f"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/turn-actor-context.test.ts",
+      "import": "../../../discord/discord-voice-bridge-issuance",
+      "dependency": "server/services/discord/discord-voice-bridge-issuance.ts",
+      "selected_in": [],
+      "sha256": "b388ec39f8d49c7488f83734b22fd9e6805f97b2b7fe3ba06754e7eece63e1b5"
+    },
+    {
+      "path": "server/services/local-supervisor/__tests__/pairing-runtime-binding.test.ts",
+      "import": "../setup-contract-pairing-authorization",
+      "dependency": "server/services/local-supervisor/setup-contract-pairing-authorization.ts",
+      "selected_in": [],
+      "sha256": "8cf2deca1086a28cef5ed608df97728593e2ade6a9e21472978b78cff3716a40"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/discord-paired-task.test.ts",
+      "import": "node:crypto",
+      "kind": "external_or_alias"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/native-room-result-review.test.ts",
+      "import": "../../local-supervisor/room-mission-result",
+      "dependency": "server/services/local-supervisor/room-mission-result.ts",
+      "selected_in": [],
+      "sha256": "3c578ef28ed7fd5bd8ac8f3f8765e44b9ba3e54a7b8d31876c335a4788c44511"
+    }
+  ],
+  "new_omitted_dependencies": [
+    "server/services/helix-ask/realtime-session/context-pack.ts",
+    "server/services/helix-social/friend-stream-store.ts",
+    "server/services/discord/discord-voice-bridge-issuance.ts",
+    "server/services/local-supervisor/setup-contract-pairing-authorization.ts",
+    "server/services/local-supervisor/room-mission-result.ts"
+  ],
+  "files": [
+    {
+      "path": "server/__tests__/situation-room.minecraft-world-event-ingest.test.ts",
+      "canonical_sha256": "fd4fa469601c040279cda506eb3cc25c06f96f5f11aef84692288a82e980e127",
+      "export_sha256": "fd4fa469601c040279cda506eb3cc25c06f96f5f11aef84692288a82e980e127",
+      "previous_export_sha256": "ea11e6985493be17fd98e753b07d24aba777b28d6bcdb5e99fa813ea166f62b6",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/situation-room.voice-translation-source-discipline.test.ts",
+      "canonical_sha256": "f78b3b5e9bb2cf23373e39fe93d18af1538a322daa58049a68f2ef599b232cae",
+      "export_sha256": "f78b3b5e9bb2cf23373e39fe93d18af1538a322daa58049a68f2ef599b232cae",
+      "previous_export_sha256": "16718353511f925ce0402f8af3d1be4fed16198a8fae63310353a5bf45b134ab",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/hosted-report-ask.test.ts",
+      "canonical_sha256": "6711318d9df31f27b3aa4985795b335cb670e94c63805d3dbd7bea4adc968d7f",
+      "export_sha256": "6711318d9df31f27b3aa4985795b335cb670e94c63805d3dbd7bea4adc968d7f",
+      "previous_export_sha256": "8549af0b4cfddfd2f1ccf672c7aaed6b09a0a61c653f319c76a7485c6050d437",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/room-participant-route.test.ts",
+      "canonical_sha256": "517071fde0c6e81aad069ac22eebc58c169a96b89ee29b73d2796b9ca4385afc",
+      "export_sha256": "517071fde0c6e81aad069ac22eebc58c169a96b89ee29b73d2796b9ca4385afc",
+      "previous_export_sha256": "2bff4ffb6d4e3462db8d26eced5ec0f1bc49242fac4da6f8ab34c5cbb0cba15d",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/realtime-room/__tests__/turn-actor-context.test.ts",
+      "canonical_sha256": "247f25370de1758e5bcef6bd2379a6ee6a5a403888ac0bf63dba07ac1c95c5a8",
+      "export_sha256": "247f25370de1758e5bcef6bd2379a6ee6a5a403888ac0bf63dba07ac1c95c5a8",
+      "previous_export_sha256": "4616126c9838b473c06df2a983fe4f4226ddd03843a1d2ce1a6b118092409abc",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/local-supervisor/__tests__/hosted-room-steering-access.test.ts",
+      "canonical_sha256": "162d27964ce276d63c7e235ab40b1922d386eb5eb9266a8be77a235f05187504",
+      "export_sha256": "162d27964ce276d63c7e235ab40b1922d386eb5eb9266a8be77a235f05187504",
+      "previous_export_sha256": "4d2ed73c5bca8f2e142add3bf4879083943f44468a7caaef7ec52748da696b12",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/local-supervisor/__tests__/native-hosted-room-result.test.ts",
+      "canonical_sha256": "d949c506fe366b6410d5a6114adddf0825c2556d12a4cf6fff131ce837cc3e93",
+      "export_sha256": "d949c506fe366b6410d5a6114adddf0825c2556d12a4cf6fff131ce837cc3e93",
+      "previous_export_sha256": "ad3f51f3675c3d028667fb8359dccceb20aca8fc74a6858b957d8cf112ef3ea2",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/local-supervisor/__tests__/pairing-runtime-binding.test.ts",
+      "canonical_sha256": "b9d03a300227368d7e244185fc7a3e839accb2bf51aa8c4f45fc7874aac2a1a6",
+      "export_sha256": "67382c1d72a16661c8248350c4c8ec7ac8984876718931e4ac33a239b4f30fb5",
+      "previous_export_sha256": "b0d735e5473b906eef64e8ea926497f04dbfd2cce84c797734006a88ad2af697",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/binding-store.test.ts",
+      "canonical_sha256": "3bed6ef4309bad9a3871e57d82b80afdb28eef3b339056cc7c47854ba124704d",
+      "export_sha256": "3bed6ef4309bad9a3871e57d82b80afdb28eef3b339056cc7c47854ba124704d",
+      "previous_export_sha256": "d0d7e9a9a26b2f5a61bd869a998a745c1c3c15f20d6558b87f6e814a09c9a5d6",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/discord-paired-task.test.ts",
+      "canonical_sha256": "87bf6c8ffd15e7cd29eeab131a31b4bbf7ad0c01e54b1c16237724105b6d85a1",
+      "export_sha256": "87bf6c8ffd15e7cd29eeab131a31b4bbf7ad0c01e54b1c16237724105b6d85a1",
+      "previous_export_sha256": "003303d1b40e58f94a8ae32f3960cee15a8c031baa60ce821a533ece813a7218",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/native-room-dispatch.test.ts",
+      "canonical_sha256": "0404b5db74ebd91832371a883ed94e00f011af90c867a98605f0f6161f808c1a",
+      "export_sha256": "0404b5db74ebd91832371a883ed94e00f011af90c867a98605f0f6161f808c1a",
+      "previous_export_sha256": "924b9997f58fcd1b51d57526f78796244d550d218df26f284cbb5409f25d9f2a",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/native-room-mission-steering.test.ts",
+      "canonical_sha256": "6a7f0a18de0be43b209f9f434896aaee0bd64d05a12e42ea7579153128584f89",
+      "export_sha256": "6a7f0a18de0be43b209f9f434896aaee0bd64d05a12e42ea7579153128584f89",
+      "previous_export_sha256": "a73201285913fc94387c5032d7c51bde5630b176f54246d1ab9e8c83066a3d24",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/native-room-result-review.test.ts",
+      "canonical_sha256": "11a2f0d58f2d40ec6b69d64243fa3a3a912286a9616b2fdcd5bcf759d2833532",
+      "export_sha256": "11a2f0d58f2d40ec6b69d64243fa3a3a912286a9616b2fdcd5bcf759d2833532",
+      "previous_export_sha256": "75c5b9462fb4eb0a3f9388e88cd58f116f65ffec0a4f780080ffb146b31de5f5",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/native-room-runtime.test.ts",
+      "canonical_sha256": "eb5c4fbb83757aceac02df277f47028e33cb4423d348fcd75163035f464520f0",
+      "export_sha256": "eb5c4fbb83757aceac02df277f47028e33cb4423d348fcd75163035f464520f0",
+      "previous_export_sha256": "905d339bebde5c305f39b7340c62e001d02906aedadbc4161d563c9613403727",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/shared-live-room-control/__tests__/owner-result-disclosure.test.ts",
+      "canonical_sha256": "99d0569952d294a02065678e596693697099c62b568c66e8d84b3ae6ae2d65cd",
+      "export_sha256": "99d0569952d294a02065678e596693697099c62b568c66e8d84b3ae6ae2d65cd",
+      "previous_export_sha256": "43d8edff9bcbec2e2ef9897b9330b7bbd6fb095a92d2e97c4b7d3c4d059d36a3",
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "limits": [
+    "Explicit omitted first-party dependencies require separate review; this selection is not a standalone runnable package.",
+    "Current historical private mining-evidence integrity hold is unchanged.",
+    "Source freeze, replacement installed qualification and public publication remain open."
+  ]
+}

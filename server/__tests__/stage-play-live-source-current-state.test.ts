@@ -174,6 +174,43 @@ describe("live-source current state and source quality", () => {
     expect(quality.evidenceRefs).toContain(sourceId);
   });
 
+  it.each([false, true])(
+    "keeps visual evidence in its captured room when source moves: %s",
+    (moveSource) => {
+      const evidence = seedVisualSummary({ ts: "2026-06-04T12:10:00.000Z" });
+      const otherRoom = "room:live-source-other";
+      if (moveSource) {
+        startVisualSnapshotSource({
+          source_id: sourceId,
+          thread_id: threadId,
+          room_id: otherRoom,
+          source_surface: "browser_tab",
+          capture_mode: "interval",
+          status: "active",
+        });
+      }
+      const quality = queryStagePlayLiveSourceQuality({
+        threadId,
+        roomId: otherRoom,
+        sourceId,
+        now: "2026-06-04T12:10:06.000Z",
+      });
+      expect(quality.latestRefs.evidenceRef).toBeNull();
+      expect(quality.latestRefs.frameRef).toBeNull();
+      expect(quality.cadence.latestEvidenceAt).toBeNull();
+      expect(quality.evidenceRefs).not.toContain(evidence.evidence_id);
+      expect(quality.evidenceRefs).not.toContain(evidence.frame_id);
+      const original = queryStagePlayLiveSourceQuality({
+        threadId, roomId, sourceId, now: "2026-06-04T12:10:06.000Z",
+      });
+      expect(original.latestRefs.evidenceRef).toBe(evidence.evidence_id);
+      const threadOnly = queryStagePlayLiveSourceQuality({
+        threadId, sourceId, now: "2026-06-04T12:10:06.000Z",
+      });
+      expect(threadOnly.latestRefs.evidenceRef).toBe(evidence.evidence_id);
+    },
+  );
+
   it("reports stale or degraded quality instead of fake real-time confidence", () => {
     seedVisualSummary({
       ts: "2026-06-04T12:00:00.000Z",

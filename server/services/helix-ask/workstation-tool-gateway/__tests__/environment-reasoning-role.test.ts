@@ -127,12 +127,12 @@ describe("G6 environment reasoning role workstation gateway", () => {
     }
   });
 
-  it("binds a runtime-native shadow output to the trusted principal turn and server identity", async () => {
+  it.each(["codex", "test-provider:custom"])("binds runtime %s to the trusted principal turn and server identity", async (agentRuntime) => {
     const deps = dependencies();
     const result = await executeEnvironmentReasoningRoleGatewayCapability({
       capabilityId: HELIX_ENVIRONMENT_REASONING_ROLE_RECORD_CAPABILITY,
       turnId: "ask:principal:g6",
-      agentRuntime: "codex",
+      agentRuntime,
       accountContext: accountContext(),
       conversationThreadId: `helix-ask:room:${ROOM_ID}`,
       arguments: {
@@ -175,8 +175,8 @@ describe("G6 environment reasoning role workstation gateway", () => {
       principalTurnId: "ask:principal:g6",
       turnId: "ask:principal:g6",
       producer: expect.objectContaining({
-        selected_runtime_provider_id: "codex",
-        supporting_provider_id: "codex",
+        selected_runtime_provider_id: agentRuntime,
+        supporting_provider_id: agentRuntime,
       }),
     }));
   });

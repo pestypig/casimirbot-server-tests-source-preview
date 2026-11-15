@@ -1,10 +1,11 @@
 import express from 'express';
 import request from 'supertest';
-import {it,expect} from 'vitest';
+import {it,expect,vi} from 'vitest';
 import {existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {accountSessionRouter} from '../account-session';
 import {resetAccountSessionStore} from '../../services/helix-account/account-session-store';
+import * as accounts from '../../services/helix-account/account-session-store';
 import {loadLocalPrimaryObservation} from '../../services/solar-research/primary-observation';
 import {prepareSolarResearchExport} from '../../../shared/solar-research-export';
 import {SolarResearchProfileRecordReader} from '../../services/solar-research/profile-record-reader';
@@ -23,7 +24,21 @@ it.skipIf(!present)('authenticates retention, binds native ownership and preserv
     await request(app).post(endpoint).send({bundle,expected_profile_id:'solar-retention-developer'}).expect(401);
     const user=request.agent(app);
     await user.post('/api/account/session/sign-in').send({profile_id:'solar-retention-user',account_type:'user'}).expect(200);
-    await user.post(endpoint).send({bundle,expected_profile_id:'solar-retention-user'}).expect(403);
+    await user.post(endpoint).send({bundle,expected_profile_id:'other'}).expect(409);
+    const userSaved=await user.post(endpoint).send({bundle,expected_profile_id:'solar-retention-user'}).expect(201);
+    expect(userSaved.body.recordId).toBe(bundle.recordId);
+    expect((await user.get(endpoint).query({expected_profile_id:'solar-retention-user',recordId:bundle.recordId}).expect(200)).body.bundle).toEqual(bundle);
+    const revoked=request.agent(app),revokedProfileId='solar-retention-revoked-user';
+    await revoked.post('/api/account/session/sign-in').send({profile_id:revokedProfileId,account_type:'user'}).expect(200);
+    const before=(await revoked.get('/api/account/session').expect(200)).body;
+    const lookup=vi.spyOn(accounts,'getAccountSessionStatus').mockResolvedValueOnce(before)
+      .mockResolvedValueOnce({...before,session:null});
+    try{
+      const denied=await revoked.post(endpoint).send({bundle,expected_profile_id:revokedProfileId}).expect(401);
+      expect(denied.body.error).toBe('profile_session_required');
+      expect(lookup).toHaveBeenCalledTimes(2);
+    }finally{lookup.mockRestore();}
+    expect((await revoked.get(endpoint).query({expected_profile_id:revokedProfileId}).expect(200)).body.totalRecords).toBe(0);
     const developer=request.agent(app);const profileId='solar-retention-developer';
     await developer.post('/api/account/session/sign-in').send({profile_id:profileId,account_type:'developer'}).expect(200);
     await developer.post(endpoint).send({bundle,expected_profile_id:'other'}).expect(409);
@@ -33,7 +48,7 @@ it.skipIf(!present)('authenticates retention, binds native ownership and preserv
     const owner={accountProfileId:profileId,tenantId:`desktop:${createHash('sha256').update(profileId).digest('hex').slice(0,24)}`};
     expect((await new SolarResearchProfileRecordReader().read(owner,bundle.recordId))?.bundle).toEqual(bundle);
     await request(app).get(endpoint).query({expected_profile_id:profileId}).expect(401);
-    await user.get(endpoint).query({expected_profile_id:'solar-retention-user'}).expect(403);
+    expect((await user.get(endpoint).query({expected_profile_id:'solar-retention-user'}).expect(200)).body.totalRecords).toBe(1);
     const catalogued=await developer.get(endpoint).query({expected_profile_id:profileId}).expect(200);
     expect(catalogued.body).toMatchObject({profileId,totalRecords:1,rejectedCount:0,records:[{recordId:bundle.recordId,rowCount:37}]});
     const reopened=await developer.get(endpoint).query({expected_profile_id:profileId,recordId:bundle.recordId}).expect(200);

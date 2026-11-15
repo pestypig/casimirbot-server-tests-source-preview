@@ -46,6 +46,7 @@ import {
 } from "../account-policy";
 import {
   THEORY_FORMAL_VERIFIER_CAPABILITIES,
+  THEORY_FORMAL_VERIFIER_INSPECT_ARTIFACT_FAMILY_CAPABILITY,
   THEORY_FORMAL_VERIFIER_PREPARE_REQUEST_CAPABILITY,
   THEORY_FORMAL_VERIFIER_PLAN_CAPABILITY,
   THEORY_FORMAL_VERIFIER_READ_RESULT_CAPABILITY,
@@ -60,7 +61,7 @@ describe("theory formal verifier gateway account policy", () => {
     await resetAccountSessionStore();
   });
 
-  it("advertises the evidence-only rail to developers and hides it from users", async () => {
+  it("offers audited catalog inspection to users without opening proof execution", async () => {
     const developerReceipt = await signInLocalAccountSession({
       profile_id: "profile:formal-verifier-developer",
       account_type: "developer",
@@ -120,17 +121,51 @@ describe("theory formal verifier gateway account policy", () => {
       requestedMode: "act",
       requestedRuntime: "codex",
     });
-    for (const capabilityId of THEORY_FORMAL_VERIFIER_CAPABILITIES) {
+    expect(userListing.capabilities).toContainEqual(
+      expect.objectContaining({
+        capability_id: THEORY_FORMAL_VERIFIER_INSPECT_ARTIFACT_FAMILY_CAPABILITY,
+        mode: "read",
+        terminal_eligible: false,
+        assistant_answer: false,
+      }),
+    );
+    for (const capabilityId of THEORY_FORMAL_VERIFIER_CAPABILITIES.filter(
+      (id) => id !== THEORY_FORMAL_VERIFIER_INSPECT_ARTIFACT_FAMILY_CAPABILITY,
+    )) {
       expect(userListing.capabilities).not.toContainEqual(
         expect.objectContaining({ capability_id: capabilityId }),
       );
       expect(userListing.locked_capabilities).toContainEqual(
         expect.objectContaining({
           capability_id: capabilityId,
-          locked_reason: "capability_outside_account_policy",
+          locked_reason: "capability_developer_only",
         }),
       );
     }
+    const inspected =
+      await callAccountAuthorizedWorkstationGatewayCapabilityForProvider({
+        accountContext: userContext,
+        requestedMode: "read",
+        requestedRuntime: "codex",
+        capabilityId:
+          THEORY_FORMAL_VERIFIER_INSPECT_ARTIFACT_FAMILY_CAPABILITY,
+        arguments: {},
+        turnId: "ask:test:formal-verifier-user-audit",
+      });
+    expect(inspected).toMatchObject({
+      ok: true,
+      gateway_admission: {
+        admission_status: "admitted",
+      },
+      terminal_eligible: false,
+      assistant_answer: false,
+    });
+    expect(inspected).toMatchObject({ observation_packet: {
+      terminal_eligible: false,
+      assistant_answer: false,
+      raw_content_included: false,
+    },
+    });
   });
 
   it("fails closed at server policy before a public provider can start replay", async () => {
@@ -158,7 +193,7 @@ describe("theory formal verifier gateway account policy", () => {
       gateway_admission: {
         admission_status: "blocked",
         admission_reason: "account_policy_blocked",
-        blocked_reason: "capability_outside_account_policy",
+        blocked_reason: "capability_developer_only",
       },
       observation_packet: {
         status: "blocked",

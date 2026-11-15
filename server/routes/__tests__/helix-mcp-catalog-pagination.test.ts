@@ -1,7 +1,11 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, expect, it } from "vitest";
-import { HELIX_DEVELOPER_ACCOUNT_POLICY } from "@shared/helix-account-session";
+import { HELIX_DEVELOPER_ACCOUNT_POLICY, buildHelixAccountCapabilityPolicy } from "@shared/helix-account-session";
+import { HELIX_DESKTOP_TUNNEL_TRANSITION_REQUEST_SCOPE } from "@shared/desktop-mcp-tunnel-transition";
+import { HELIX_DESKTOP_MCP_ISSUER } from "../../auth/helix-desktop-mcp-identity";
+import { createHelixMcpServer } from "../../mcp/helix-mcp-server";
+import { SetupContractStore } from "../../services/local-supervisor/setup-contract-store";
 import type { HelixAgentApiPrincipal } from "../../services/helix-agent-api/types";
 import { HelixLocalSupervisorCoordinationStore } from "../../services/local-supervisor/local-supervisor-coordination";
 import { createHelixMcpRouter } from "../helix-mcp";
@@ -92,4 +96,57 @@ it("pages the installed full tool catalog without dropping tools or scope metada
 
   const invalid = await list(server, "catalog:0000000000000000:1");
   expect(invalid.body.error?.code).toBe(-32602);
+});
+
+it("advertises setup-contract entry points through the restricted HTTP route", async () => {
+  process.env.HELIX_MCP_TOOL_LIST_PAGE_BYTES = "240000";
+  const now = new Date().toISOString();
+  const policy = buildHelixAccountCapabilityPolicy("developer");
+  const profile = { profile_id: "profile:http-contract", display_name: "Owner", email: null,
+    auth_mode: "web_auth" as const, account_type: "developer" as const,
+    provider: "external_oauth" as const, provider_alias: "test",
+    provider_subject: "profile:http-contract", picture_url: null,
+    created_at: now, updated_at: now };
+  const session = { schema: "helix.account_session.v1" as const,
+    session_id: "account_session:http-contract", profile, account_policy: policy,
+    status: "active" as const, memory_scope: "profile" as const,
+    created_at: now, updated_at: now };
+  const principal: HelixAgentApiPrincipal = {
+    tenantId: "desktop:test", issuer: HELIX_DESKTOP_MCP_ISSUER,
+    subjectId: profile.profile_id, accountProfileId: profile.profile_id,
+    accountType: "developer", trustedDeveloperProfile: true,
+    mcpClientRef: `mcp_client:native_desktop:${"a".repeat(64)}`,
+    oauthClientRef: null,
+    scopes: new Set([HELIX_DESKTOP_TUNNEL_TRANSITION_REQUEST_SCOPE]),
+    tokenExpiresAt: null,
+    accountContext: { session_id: session.session_id, profile_id: profile.profile_id,
+      trusted_account_session: true, account_session: session, account_policy: policy },
+  };
+  const server = express();
+  server.use("/mcp", createHelixMcpRouter({
+    authenticate: async () => principal,
+    createServer: dependencies => createHelixMcpServer({
+      ...dependencies, surface: "local_supervisor_coordination",
+    }),
+    localSupervisorCoordinationStore: new HelixLocalSupervisorCoordinationStore("http-contract"),
+    setupContractStore: new SetupContractStore(),
+    setupContractEnabled: true, setupContractDeviceRef: "desktop_device_test",
+    setupContractExecutableSha256: "b".repeat(64),
+    setupContractPackageSha256: "c".repeat(64),
+    rateLimit: false, enforceTransportSecurity: false,
+  }));
+  const first = await list(server);
+  expect(first.status).toBe(200);
+  const tools = first.body.result.tools as Array<{
+    name: string; securitySchemes?: unknown; _meta?: { securitySchemes?: unknown };
+  }>;
+  expect(tools.slice(0, 4).map(tool => tool.name)).toEqual([
+    "helix_setup_contract_bootstrap_status",
+    "helix_local_supervisor_presence_update",
+    "helix_setup_contract_propose",
+    "helix_setup_contract_inspect",
+  ]);
+  expect(tools[0].securitySchemes).toEqual(tools[0]._meta?.securitySchemes);
+  expect(tools.length).toBeGreaterThan(4);
+  expect(Buffer.byteLength(JSON.stringify(first.body))).toBeLessThan(240_000);
 });

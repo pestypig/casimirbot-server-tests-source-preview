@@ -1,0 +1,33 @@
+{
+  "schema": "casimirbot.command_cancellation_candidate.v1",
+  "observed_at": "2026-11-15T02:52:44.712154+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Reviewed dirty-source bytes; not a frozen commit.",
+  "files": [
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/environment-command.test.ts",
+      "canonical_sha256": "cda4bb9bb57c5e279ff21ee1e94a23f7d1771147de6a0633d85cbc566faa8eab",
+      "export_sha256": "2544df8e9ec0ade963f7682cc66055fa8dc7ac17ee860f15910b0d6326d2550c",
+      "previous_export_sha256": "f6a34cc65132223694759c18e3380d45cd26a88c8aa307e84aec28d22dbdd432",
+      "transformation": "CRLF to LF only",
+      "bytes": 37893
+    }
+  ],
+  "scope": "Command cancellation regressions plus reconciliation of five previously omitted synthetic voice-actor scope tests.",
+  "qualification": {
+    "local_tests": 26,
+    "regression_reproduced": 4,
+    "remaining_dependency_diagnostics": 21,
+    "installed": false
+  },
+  "rights_review": "Bounded changes to an already selected first-party test. Reviewed the complete 213-line preexisting preview gap and the new cancellation cases: only synthetic identities and mocked dependencies, no credentials, third-party source or private account data.",
+  "dependencies": "The command gateway and broker remain outside this preview; these tests require the canonical workspace. The new broker import supplies only the existing typed error for a synthetic wait. No external service or game is called.",
+  "limits": [
+    "Cancellation before submission prevents enqueue. An already submitted command may still execute; uncertain outcomes retain their request ID and require user review.",
+    "The implementation remains held for whole-file first-publication exposure/dependency review.",
+    "Broader compilation, installed qualification and publication remain open."
+  ],
+  "published": false,
+  "source_frozen": false
+}

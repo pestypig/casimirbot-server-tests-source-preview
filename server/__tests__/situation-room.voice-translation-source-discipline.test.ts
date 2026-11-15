@@ -33,13 +33,13 @@ const createApp = (): express.Express => {
   return app;
 };
 
-async function completeLink(app: express.Express, code: string, profileId: string, discordUserId: string) {
+async function completeLink(app: express.Express, code: string, profileId: string) {
   const signedIn = await signInLocalAccountSession({ profile_id: profileId });
   expect(signedIn.session?.session_id).toBeTruthy();
   return request(app)
     .post("/api/discord/session/complete-link")
     .set("Cookie", `helix_session=${signedIn.session!.session_id}`)
-    .send({ code, discord_user_id: discordUserId, profile_id: "ignored-client-profile" })
+    .send({ code })
     .expect(200);
 }
 
@@ -52,7 +52,7 @@ describe("voice and translation live-source discipline", () => {
     __resetHelixThreadLedgerStore();
   });
 
-  it("preserves Discord identity over diarization, blocks guest authority, records translation as evidence, and keeps silence silent", async () => {
+  it("preserves declared speaker labels without granting transcript authority, records translation as evidence, and keeps silence silent", async () => {
     const app = createApp();
     const started = await request(app)
       .post("/api/discord/session/start")
@@ -70,7 +70,7 @@ describe("voice and translation live-source discipline", () => {
         discord_user_id: "owner-user",
       })
       .expect(200);
-    await completeLink(app, linkCode.body.code.code, "profile:owner", "owner-user");
+    await completeLink(app, linkCode.body.code.code, "profile:owner");
 
     const procedure = createLiveTranslationProcedure({
       thread_id: "helix-ask:braid",
@@ -106,10 +106,11 @@ describe("voice and translation live-source discipline", () => {
 
     expect(ambient.body).toMatchObject({
       ok: true,
+      event: { capture_provenance: "client_declared" },
       voice_lane_receipt: {
         decision: "silent_keep_in_context",
         source_observation: {
-          source_surface: "discord_user_stream",
+          source_surface: "unknown",
           speaker_id: "discord:guest-user",
           diarization_speaker_id: "speaker_2",
           speaker_authority: "untrusted_speaker",
@@ -264,16 +265,19 @@ describe("voice and translation live-source discipline", () => {
       })
       .expect(200);
     expect(commanderDirect.body).toMatchObject({
+      event: { capture_provenance: "client_declared" },
       voice_lane_receipt: {
-        decision: "start_user_turn",
+        decision: "record_context",
         source_observation: {
           speaker_id: "discord:owner-user",
           diarization_speaker_id: "speaker_7",
-          speaker_authority: "authorized_user",
+          source_surface: "unknown",
+          speaker_authority: "untrusted_speaker",
+          consent_state: "requested",
         },
       },
       ask_turn_bridge: {
-        decision: "queued",
+        decision: "not_requested",
         answer_created: false,
       },
     });
@@ -383,7 +387,7 @@ describe("voice and translation live-source discipline", () => {
     expect(getHelixThreadLedgerEvents({ threadId: "helix-ask:relay" })).toHaveLength(0);
   });
 
-  it("blocks ambient translation activation but allows commander-requested activation with text relay defaults", async () => {
+  it("keeps declared translation requests passive and requires separate authorized activation with text relay defaults", async () => {
     const app = createApp();
     const started = await request(app)
       .post("/api/discord/session/start")
@@ -401,7 +405,7 @@ describe("voice and translation live-source discipline", () => {
         discord_user_id: "owner-user",
       })
       .expect(200);
-    await completeLink(app, linkCode.body.code.code, "profile:owner", "owner-user");
+    await completeLink(app, linkCode.body.code.code, "profile:owner");
 
     const guestAmbient = await request(app)
       .post("/api/discord/source-event")
@@ -463,24 +467,30 @@ describe("voice and translation live-source discipline", () => {
       })
       .expect(200);
     expect(commanderRequest.body).toMatchObject({
+      event: { capture_provenance: "client_declared" },
       voice_lane_receipt: {
-        decision: "start_user_turn",
+        decision: "record_context",
         source_observation: {
           speaker_id: "discord:owner-user",
-          speaker_authority: "authorized_user",
+          source_surface: "unknown",
+          speaker_authority: "untrusted_speaker",
+          consent_state: "requested",
         },
       },
       ask_turn_bridge: {
-        decision: "queued",
+        decision: "not_requested",
         answer_created: false,
       },
     });
+    expect(listLiveTranslationProcedures()).toHaveLength(0);
+    // Independent trusted operator inputs exercise the activation gate below.
+    // Caller-declared Discord text above supplies neither authority nor consent.
     const activationGate = evaluateLiveTranslationProcedureActivationGate({
       source_id: `discord:${sessionId}:voice`,
       speaker_id: "discord:owner-user",
       authority: "command_allowed",
       consent_granted: true,
-      evidence_refs: ["discord:activation:owner-translation-request"],
+      evidence_refs: ["operator:reviewed-translation-activation"],
     });
     expect(activationGate).toMatchObject({
       decision: "activate",

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { newDb } from "pg-mem";
+import { DataType, newDb } from "pg-mem";
 import express from "express";
 import httpRequest from "supertest";
 import { createEnvironmentActionRouter } from "../../../../routes/environment-action-routes";
@@ -294,6 +294,8 @@ describe("Minecraft Environment Time compatibility compiler", () => {
         // broker in the positive scenario. Authority/heartbeat fixtures below
         // remain mocked; this is not full authenticated persistence coverage.
         const memory = newDb();
+        memory.public.registerFunction({ name: "clock_timestamp", returns: DataType.timestamptz,
+          implementation: () => new Date(), impure: true });
         memory.public.none(`CREATE TABLE helix_environment_action_requests (
           action_request_id text primary key, action_authority_id text, run_id text,
           request_payload jsonb, status text, connector_manifest_id text,
@@ -573,6 +575,27 @@ describe("Minecraft Environment Time compatibility compiler", () => {
       ? anchorRows : [{ event_id: "event:test", event_payload: payload, event_hash: hash }] });
     const input = { plan, compilation, checkpointId: "checkpoint:walk", actionRequestId: "action:test", eventId: "event:test", runId: "run:test" };
     expect(await readTemporalCheckpointEvidence({ query } as never, input)).toMatchObject({ event_id: "event:test", execution_authority: false });
+    const reaction = { node_id: "navigate:one", local_reaction_code: "navigation_collision_jump",
+      horizontal_collision: true, distance_to_target_blocks: 2.5,
+      reason_code: "private native detail" };
+    const reactionMeasurements = { ...event.attributes.workflow_measurements,
+      resident_child_navigation_reaction: reaction };
+    payload = { ...event, attributes: { ...event.attributes,
+      workflow_measurements: reactionMeasurements } };
+    hash = environmentConnectorSha256(payload);
+    actionEvent = { ...actionEvent, measurements: reactionMeasurements };
+    expect(await readTemporalCheckpointEvidence({ query } as never, input))
+      .toMatchObject({ native_navigation_reaction: { status: "verified",
+        reaction: { node_id: "navigate:one", local_reaction_code: "navigation_collision_jump",
+          horizontal_collision: true, distance_to_target_blocks: 2.5 } } });
+    actionEvent = { ...actionEvent, measurements: { ...reactionMeasurements,
+      resident_child_navigation_reaction: { ...reaction,
+        local_reaction_code: "navigation_safety_stop" } } };
+    expect(await readTemporalCheckpointEvidence({ query } as never, input))
+      .toMatchObject({ native_navigation_reaction: { status: "unsettled" } });
+    payload = event;
+    hash = environmentConnectorSha256(payload);
+    actionEvent = { ...actionEvent, measurements: event.attributes.workflow_measurements };
     // Characterize the independent delivery-lane race: a newer critical
     // progress event can overtake its environment projection even when the
     // checkpoint itself has not changed. An empty critical lane alone does

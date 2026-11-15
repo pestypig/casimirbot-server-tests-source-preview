@@ -5,6 +5,12 @@ import { accountSessionRouter } from "../account-session";
 import { workstationToolGatewayRouter } from "../agi.workstation-tool-gateway";
 import { resetAccountSessionStore } from "../../services/helix-account/account-session-store";
 import { realtimeTexturePackHarnessStore } from "../../services/helix-ask/workstation-tool-gateway/realtime-texture-pack-harness-store";
+import {
+  attendedFalSessionStore,
+  FAL_FLUX2_KLEIN_REALTIME_PROVIDER_ID,
+  RTP_FAL_APPROVAL_VERSION,
+  readAttendedFalReadiness,
+} from "../../services/realtime-texture-pack/attended-fal-session";
 
 const app = () => {
   const instance = express();
@@ -18,6 +24,7 @@ describe("Realtime Texture Pack harness routes", () => {
   beforeEach(async () => {
     await resetAccountSessionStore();
     realtimeTexturePackHarnessStore.resetForTests();
+    attendedFalSessionStore.resetForTests();
   });
 
   it("rejects no-session public access", async () => {
@@ -25,6 +32,66 @@ describe("Realtime Texture Pack harness routes", () => {
       .post("/api/agi/realtime-texture-pack/harness/poll")
       .send({ session_id: "texture-session:forged" })
       .expect(403);
+  });
+
+  it("rejects an ordinary account despite an active session", async () => {
+    const agent = request.agent(app());
+    await agent.post("/api/account/session/sign-in")
+      .send({ profile_id: "profile:rtp-route-user", account_type: "user" })
+      .expect(200);
+    const response = await agent.post("/api/agi/realtime-texture-pack/harness/poll")
+      .send({ session_id: "texture-session:user" })
+      .expect(403);
+    expect(response.body).toMatchObject({
+      error: "realtime_texture_pack_developer_session_required",
+    });
+    expect(realtimeTexturePackHarnessStore.inspect("profile:rtp-route-user").lease_active).toBe(false);
+  });
+
+  it("lets a current ordinary owner revoke an old lease without admitting new capture", async () => {
+    realtimeTexturePackHarnessStore.renew({ profileId: "profile:rtp-owner", sessionId: "texture-session:owned",
+      allowedActions: ["show_overlay"], clientState: { capture_active: true, overlay_visible: true,
+        session_status: "streaming" } });
+    const owner = request.agent(app());
+    await owner.post("/api/account/session/sign-in")
+      .send({ profile_id: "profile:rtp-owner", account_type: "user" }).expect(200);
+    const other = request.agent(app());
+    await other.post("/api/account/session/sign-in")
+      .send({ profile_id: "profile:rtp-other", account_type: "user" }).expect(200);
+    await request(app()).post("/api/agi/realtime-texture-pack/harness/lease")
+      .send({ operation: "disable", session_id: "texture-session:owned" }).expect(403);
+    await other.post("/api/agi/realtime-texture-pack/harness/lease")
+      .send({ operation: "disable", session_id: "texture-session:owned" }).expect(200);
+    expect(realtimeTexturePackHarnessStore.inspect("profile:rtp-owner").lease_active).toBe(true);
+    await owner.post("/api/agi/realtime-texture-pack/harness/lease")
+      .send({ operation: "disable", session_id: "texture-session:owned" }).expect(200);
+    expect(realtimeTexturePackHarnessStore.inspect("profile:rtp-owner").lease_active).toBe(false);
+    await owner.post("/api/agi/realtime-texture-pack/harness/poll")
+      .send({ session_id: "texture-session:new" }).expect(403);
+  });
+
+  it("lets a current ordinary owner stop an old attended provider session only for their profile", async () => {
+    attendedFalSessionStore.arm({ profileId: "profile:rtp-owner", sessionId: "texture-session:owned",
+      readiness: readAttendedFalReadiness({ runtimeEnabled: true, credentialConfigured: true, sdkAvailable: true }),
+      approvalVersion: RTP_FAL_APPROVAL_VERSION, providerId: FAL_FLUX2_KLEIN_REALTIME_PROVIDER_ID,
+      durationCapSeconds: 60, requestCap: 60, spendCapUsd: 1,
+      externalFrameEgressAcknowledged: true, billableCallsAcknowledged: true });
+    const owner = request.agent(app());
+    await owner.post("/api/account/session/sign-in")
+      .send({ profile_id: "profile:rtp-owner", account_type: "user" }).expect(200);
+    const other = request.agent(app());
+    await other.post("/api/account/session/sign-in")
+      .send({ profile_id: "profile:rtp-other", account_type: "user" }).expect(200);
+    await request(app()).post("/api/agi/realtime-texture-pack/fal/session/stop")
+      .send({ session_id: "texture-session:owned" }).expect(403);
+    await other.post("/api/agi/realtime-texture-pack/fal/session/stop")
+      .send({ session_id: "texture-session:owned" }).expect(404);
+    expect(attendedFalSessionStore.inspect("profile:rtp-owner")?.status).toBe("armed");
+    const stopped = await owner.post("/api/agi/realtime-texture-pack/fal/session/stop")
+      .send({ session_id: "texture-session:owned" }).expect(200);
+    expect(stopped.body.session).toMatchObject({ status: "cancelled", cancellation_acknowledged: true });
+    await owner.post("/api/agi/realtime-texture-pack/fal/session/arm")
+      .send({ session_id: "texture-session:new" }).expect(403);
   });
 
   it("creates and revokes a developer-owned lease without accepting pixels", async () => {

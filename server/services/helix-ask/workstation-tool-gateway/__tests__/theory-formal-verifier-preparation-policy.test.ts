@@ -160,7 +160,7 @@ describe("theory formal verifier prepared-request gate", () => {
     });
   });
 
-  it("fails closed for a theorem-name lookalike and for a public account", async () => {
+  it("rejects theorem-name lookalikes while allowing public catalog inspection", async () => {
     const lookalike =
       await executeTheoryFormalVerifierGatewayCapability({
         capabilityId:
@@ -196,10 +196,15 @@ describe("theory formal verifier prepared-request gate", () => {
         turnId: "ask:test:formal-audit-public",
       });
     expect(publicResult).toMatchObject({
-      ok: false,
-      status: "blocked",
-      blockedReason: "developer_account_required",
+      ok: true,
+      status: "succeeded",
+      admissionStatus: "admitted",
       observation: {
+        authority: {
+          replayEligible: false,
+          formalPropositionChecked: false,
+        },
+        next_affordances: [],
         terminal_eligible: false,
         assistant_answer: false,
       },

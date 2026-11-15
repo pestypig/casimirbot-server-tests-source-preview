@@ -150,6 +150,13 @@ it("revalidates hosted pickup through the encrypted durable queue after reposito
     const binding = await first.restore({ destination, clientSessionRef: f.task.clientSessionRef, pairingId: grant.id });
     const task = { ...f.task, bindingId: binding.reasoning_binding_id, bindingEpoch: binding.binding_epoch };
     const envelope = { ...f.envelope, bindingId: task.bindingId, bindingEpoch: task.bindingEpoch,
+      minecraftWorld: { hostedSourceBindingId: "room_source_binding:hosted",
+        localEnvironmentBindingId: "environment:local",
+        worldId: "minecraft:world:exact", commandAuthorityGranted: false as const,
+        expectedBuild: { schema: "helix.native_reviewed_build_plan.v1" as const,
+          regions: [{ from: { x: -52, y: 69, z: 4 },
+            to: { x: -48, y: 71, z: 4 },
+            expected_block: "minecraft:stone_bricks" }] } },
       hosted: { ...f.envelope.hosted!, device_ref: `installation:${crypto.createHash("sha256").update("fixture:device").digest("hex")}` } };
     const request = { ...f.request, bindingId: task.bindingId, bindingEpoch: task.bindingEpoch, roomMission: envelope, expiresInSeconds: 600 };
     const recovered = makeAccess();
@@ -157,13 +164,21 @@ it("revalidates hosted pickup through the encrypted durable queue after reposito
     const transaction = (async (run: (db: typeof pool) => Promise<unknown>) => run(pool)) as typeof withSharedRealtimeRoomTransaction;
     const dispatches = new NativeRoomDispatchStore(transaction);
     const connection = { identityFor: () => ({ authority: envelope.hosted.authority, connectionRef: envelope.hosted.connection_ref }),
+      discoverOwnerNode: async () => ({ attachment: envelope.hosted.attachment }),
       claimOwnerNodeHandoff: async () => ({}),
+      readReviewedOwnerInstruction: async () => ({ instruction_text: f.text,
+        expires_at: new Date(Date.now() + 120_000).toISOString() }),
+      readHostedMinecraftContext: async () => ({ available: true,
+        world_id: envelope.minecraftWorld.worldId }),
       listOwnerNodeHandoffs: async () => [{ handoff_id: envelope.handoffId, realtime_session_id: envelope.realtimeSessionId,
         runtime_id: envelope.runtimeId, speaker_participant_id: envelope.speakerParticipantId, captured_at_ms: envelope.capturedAtMs,
         consent_version: envelope.consentVersion, consent_receipt_ref: envelope.consentReceiptRef,
         transcript_text_hash: envelope.transcriptTextHash, transcript_text_char_count: f.text.length }] };
     const dependencies = { connection: () => connection as never, deviceId: () => "fixture:device",
       authorize: async () => envelope.hosted.device_trust_revision, validate: hostedGate, dispatches,
+      readWorldLink: async () => ({ world_identity_match: true as const,
+        command_route_admitted: false as const,
+        content_role: "world_identity_diagnostic_not_action_authority" as const }),
       selections: { inspect: async () => ({ selection_ref: envelope.roomMissionId, revision: envelope.roomMissionRevision,
         owner_profile_id: task.profileRef, status: "selected", payload: { task,
           profileId: task.profileRef, sessionId: envelope.hosted.local_account_session_id,
@@ -172,7 +187,10 @@ it("revalidates hosted pickup through the encrypted durable queue after reposito
         attachment: envelope.hosted.attachment }) as never } };
     const input = { account: { profileId: task.profileRef, sessionId: envelope.hosted.local_account_session_id }, authorizeRequest: async () => {},
       request: { room_id: envelope.roomId, selection_ref: envelope.roomMissionId, selection_revision: envelope.roomMissionRevision,
-        handoff_id: envelope.handoffId, instruction_text: f.text }, access: first };
+        handoff_id: envelope.handoffId, use_reviewed_transfer: true as const,
+        minecraft_world: { hosted_source_binding_id: envelope.minecraftWorld.hostedSourceBindingId,
+          local_environment_binding_id: envelope.minecraftWorld.localEnvironmentBindingId,
+          expected_build: envelope.minecraftWorld.expectedBuild } }, access: first };
     const receipt = await dispatchNativeHostedRoomInstruction(input, dependencies);
     expect(await dispatchNativeHostedRoomInstruction({ ...input, access: recovered }, dependencies)).toEqual(receipt);
     expect(JSON.stringify(receipt)).not.toMatch(/Review the current|session:owner|task:one|participant:guest/);
@@ -187,7 +205,11 @@ it("revalidates hosted pickup through the encrypted durable queue after reposito
     expect((await new DurableSteeringRepository(pool, vault, async () => {}).read(task.profileRef, grant.id, event.steering_event_ref))?.request.roomMission).toEqual(envelope);
     expect((await recovered.readForTask(task))[0]).toMatchObject({
       instruction_text: f.text, event: { delivery_state: "picked_up",
-        picked_up_at: expect.any(String), acknowledged_at: null } });
+        picked_up_at: expect.any(String), acknowledged_at: null },
+      world_context: { world_id: envelope.minecraftWorld.worldId,
+        local_environment_binding_id: envelope.minecraftWorld.localEnvironmentBindingId,
+        expected_build: envelope.minecraftWorld.expectedBuild,
+        command_authority_granted: false } });
     const persistedPickup = await new DurableSteeringRepository(pool, vault,
       async () => {}).read(task.profileRef, grant.id, event.steering_event_ref);
     expect(persistedPickup).toMatchObject({ revision: 2,
@@ -201,9 +223,23 @@ it("revalidates hosted pickup through the encrypted durable queue after reposito
     await recovered.acknowledgeForTask({ ...task, eventRef: event.steering_event_ref });
     expect((await new DurableSteeringRepository(pool, vault, async () => {})
       .read(task.profileRef, grant.id, event.steering_event_ref))?.revision).toBe(3);
+    expect(await recovered.requireCurrentNativeHostedWorldInstruction({
+      ...task, steeringEventRef: event.steering_event_ref,
+    })).toMatchObject({ ownerProfileId: task.profileRef,
+      hostedRoomId: envelope.roomId,
+      hostedSourceBindingId: envelope.minecraftWorld.hostedSourceBindingId,
+      localEnvironmentBindingId: envelope.minecraftWorld.localEnvironmentBindingId,
+      worldId: envelope.minecraftWorld.worldId,
+      expectedBuild: envelope.minecraftWorld.expectedBuild,
+      commandAuthorityGranted: false });
     hostedGate.mockRejectedValue(new RoomExternalMissionError("room_mission_not_current", 409));
-    expect((await makeAccess().readForTask(task))[0]).toMatchObject({ instruction_text: "",
+    await expect(recovered.requireCurrentNativeHostedWorldInstruction({
+      ...task, steeringEventRef: event.steering_event_ref,
+    })).rejects.toMatchObject({ code: "room_mission_not_current" });
+    const revoked = (await makeAccess().readForTask(task))[0];
+    expect(revoked).toMatchObject({ instruction_text: "",
       content_role: "room_mission_suppressed_not_instruction", event: { cursor: event.cursor, delivery_state: "revoked" } });
+    expect(revoked.world_context).toBeUndefined();
     await expect(recovered.acknowledgeForTask({ ...task, eventRef: event.steering_event_ref })).rejects.toMatchObject({ code: "room_mission_not_current" });
   } finally { await pool.end(); }
 });

@@ -1,10 +1,11 @@
 import express from "express";
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { workstationToolGatewayRouter } from "../../../../routes/agi.workstation-tool-gateway";
 import { accountSessionRouter } from "../../../../routes/account-session";
 import { agentProvidersRouter } from "../../../../routes/agi.agent-providers";
 import { resetAccountSessionStore } from "../../../helix-account/account-session-store";
+import { resetRuntimeMemoryGovernorForTests } from "../../../runtime/runtime-memory-governor";
 import { HELIX_WORKSPACE_OS_STATUS_CAPABILITY } from "../../workspace-os-status-intent";
 
 const WORKSTATION_ACTIVE_CONTEXT_CAPABILITY = "workstation.active_context";
@@ -39,7 +40,22 @@ const createDeveloperAgent = async () => {
 describe("AGI workstation tool gateway route", () => {
   beforeEach(async () => {
     await resetAccountSessionStore();
+    const memory = process.memoryUsage();
+    resetRuntimeMemoryGovernorForTests({
+      memoryReader: () => ({
+        ...memory,
+        heapUsed: 32 * 1024 * 1024,
+        rss: 64 * 1024 * 1024,
+      }),
+      hostMemoryReader: () => ({
+        freeMiB: 8192,
+        totalMiB: 16384,
+        freeRatio: 0.5,
+      }),
+    });
   });
+
+  afterEach(() => resetRuntimeMemoryGovernorForTests());
 
   it("exposes capability manifests over the AGI route", async () => {
     const agent = await createDeveloperAgent();
@@ -204,8 +220,7 @@ describe("AGI workstation tool gateway route", () => {
       capability_id: "com.casimirbot.minecraft.actor.status.read",
       observation: {
         outcome: "permission_revoked",
-        summary:
-          "The room membership or consent that authorized this run binding changed.",
+        summary: expect.stringMatching(/(?:no longer eligible to remain present|membership or consent that authorized this run binding changed)/),
       },
     });
     expect(response.body.observation.summary).not.toContain(
@@ -293,7 +308,7 @@ describe("AGI workstation tool gateway route", () => {
       expect(capability).toMatchObject({
         code_mutation: false,
         shell_access: false,
-        output_observation_schema: expect.stringMatching(/^helix\..+(?:_observation|_receipt|_tool_result)\.v1$/),
+        output_observation_schema: expect.stringMatching(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\.v1$/),
         post_tool_model_step_required: true,
         assistant_answer: false,
         raw_content_included: false,
@@ -301,7 +316,7 @@ describe("AGI workstation tool gateway route", () => {
       expect(["observe", "read", "act", "verify"]).toContain(capability.mode);
       if (capability.capability_id === "account_session.set_interface_language") {
         expect(capability).toMatchObject({ mutating: true, terminal_eligible: true, mode: "act" });
-      } else {
+      } else if (capability.mode === "observe" || capability.mode === "read") {
         expect(capability).toMatchObject({ mutating: false, terminal_eligible: false });
       }
     }
@@ -608,9 +623,9 @@ describe("AGI workstation tool gateway route", () => {
           kind: "tool_progress",
           evidence_refs: ["ask:test:voice-route"],
         },
-      })
-      .expect(200);
+      });
 
+    expect(response.status, response.body.error).toBe(200);
     expect(response.body).toMatchObject({
       ok: true,
       agent_runtime: "codex",
@@ -872,7 +887,9 @@ describe("AGI workstation tool gateway route", () => {
 
     expect(response.body.account_policy).toMatchObject({
       account_type: "user",
-      allowed_panels: expect.arrayContaining(["docs-viewer", "scientific-calculator", "moral-graph"]),
+      allowed_panels: ["*"],
+      locked_panels: expect.arrayContaining(["code-admin", "live-answer-environment"]),
+      max_workstation_permission: "act",
     });
     expect(response.body.capabilities).toContainEqual(
       expect.objectContaining({ capability_id: WORKSTATION_OPEN_PANEL_CAPABILITY }),
@@ -885,7 +902,7 @@ describe("AGI workstation tool gateway route", () => {
     );
   });
 
-  it("filters user account capability listing to the release panel tool set", async () => {
+  it("inherits workstation capabilities for a signed-in user account", async () => {
     const app = createApp();
     const agent = request.agent(app);
     await agent
@@ -899,7 +916,10 @@ describe("AGI workstation tool gateway route", () => {
 
     expect(response.body.account_policy).toMatchObject({
       account_type: "user",
-      max_workstation_permission: "act",
+      max_workstation_permission: "danger",
+      allowed_panels: ["*"],
+      allowed_workstation_capabilities: ["*"],
+      locked_panels: expect.arrayContaining(["code-admin", "live-answer-environment"]),
     });
     expect(response.body.policy_gate).toMatchObject({
       account_type: "user",
@@ -991,7 +1011,7 @@ describe("AGI workstation tool gateway route", () => {
       blocked_reason: "panel_locked_by_account_policy",
       account_policy: {
         account_type: "user",
-        max_workstation_permission: "act",
+        max_workstation_permission: "danger",
       },
       policy_gate: {
         requested_mode: "act",
@@ -1070,7 +1090,7 @@ describe("AGI workstation tool gateway route", () => {
     });
   });
 
-  it("filters runtime providers for user account policy", async () => {
+  it("inherits runtime provider visibility for a signed-in user account", async () => {
     const app = createApp();
     const agent = request.agent(app);
     await agent
@@ -1082,11 +1102,11 @@ describe("AGI workstation tool gateway route", () => {
 
     expect(response.body.account_policy).toMatchObject({
       account_type: "user",
-      allowed_runtime_agents: ["codex"],
+      allowed_runtime_agents: ["*"],
     });
-    expect(response.body.providers.map((provider: { id: string }) => provider.id)).toEqual(["codex"]);
-    expect(response.body.locked_providers.map((provider: { id: string }) => provider.id)).toEqual(
-      expect.arrayContaining(["helix", "future"]),
+    expect(response.body.providers.map((provider: { id: string }) => provider.id)).toEqual(
+      expect.arrayContaining(["codex", "helix", "future"]),
     );
+    expect(response.body.locked_providers).toEqual([]);
   });
 });

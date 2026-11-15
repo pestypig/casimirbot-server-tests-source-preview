@@ -105,6 +105,12 @@ const readLiveEnvironmentToolNames = (): string[] => {
 };
 
 const reviewedSharedProviderGatewayCapabilityIds = [
+  "physics-glyphs.inspect",
+  "physics-glyphs.command",
+  "physics-glyphs.catalog",
+  "physics-glyphs.validate_scenario",
+  "physics-glyphs.calculate",
+  "noisegen.local",
   "workspace_os.status",
   "helix_ask.inspect_capability_catalog",
   "workstation.active_context",

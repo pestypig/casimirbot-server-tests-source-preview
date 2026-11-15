@@ -28,6 +28,7 @@ import type { SharedLiveRoomRunRoomBinding } from "../../../shared-live-room-con
 import { readEnvironmentConnectorCapabilityDescriptor } from "../../../environment-connectors/catalog";
 import { validateEnvironmentConnectorSchemaValue } from "../../../environment-connectors/conformance";
 import { RoomEnvironmentSubjectError } from "../../../environment-connectors/subjects";
+import { minecraftObservedActorRef } from "../../../environment-connectors/events/minecraft-observed-actor-ref";
 import { RoomReadGrantStoreError } from
   "../../../environment-connectors/profiles/room-read-grant-store";
 import { resolveEnvironmentAdapterProfile } from "../../../situation-room/environment-adapter-registry";
@@ -39,6 +40,7 @@ import {
   environmentProbeMinecraftManifests,
   environmentProbeFailureRepairAction,
   executeEnvironmentProbeGatewayCapability,
+  authorizeEnvironmentProbePlayerRelease,
   normalizeEnvironmentProbeSemanticArguments,
   type EnvironmentProbeGatewayDependencies,
 } from "../environment-probe";
@@ -325,7 +327,10 @@ const dependencies = (
   readRoom: async () => room,
   listSourceCandidates: async () => [sourceCandidate],
   listActiveConnectors: async () => [],
-  resolveSubject: async () => null,
+  resolveSubject: async () => ({
+    subjectBindingId: "subject:environment-probe",
+    subjectNativeId: "11111111-2222-4333-8444-555555555555",
+  }) as never,
   materializeConnector: async () => ({
     packageVersionId: "connector_package_version:environment-probe",
     installationId: "connector_installation:environment-probe",
@@ -363,11 +368,128 @@ const dependencies = (
     grantRef: null,
     policyRevision: 1,
   }),
+  authorizePlayerRelease: async () => true,
   now: () => NOW,
   ...overrides,
 });
 
 describe("environment probe workstation gateway", () => {
+  it("requires exact current player releases for every room audience", async () => {
+    const playerId = "11111111-2222-4333-8444-555555555555";
+    const actorRef = minecraftObservedActorRef({ roomId: ROOM_ID,
+      sourceId: SOURCE_ID, worldId: sourceCandidate.worldId,
+      stableActorId: playerId });
+    expect(actorRef).toBeTruthy();
+    const listReleases = vi.fn(async ({ audience }: { audience: string }) =>
+      new Set(audience === "gpt_live" ? [actorRef!] : []));
+    expect(await authorizeEnvironmentProbePlayerRelease({
+      source: sourceCandidate, subjectNativeId: playerId,
+      audiences: ["gpt_live", "paired_codex"], nowMs: NOW.getTime(),
+      listReleases: listReleases as never,
+    })).toBe(false);
+    expect(await authorizeEnvironmentProbePlayerRelease({
+      source: sourceCandidate, subjectNativeId: playerId,
+      audiences: ["gpt_live"], nowMs: NOW.getTime(),
+      listReleases: listReleases as never,
+    })).toBe(true);
+    expect(await authorizeEnvironmentProbePlayerRelease({
+      source: sourceCandidate, subjectNativeId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      audiences: ["gpt_live"], nowMs: NOW.getTime(),
+      listReleases: listReleases as never,
+    })).toBe(false);
+  });
+
+  it("withholds a player probe before dispatch and after a release is revoked", async () => {
+    const subject = { subjectBindingId: "subject:setup",
+      subjectNativeId: "player:setup" } as never;
+    const dispatchProbe = vi.fn(dependencies().dispatchProbe!);
+    const base = { turnId: TURN_ID, toolCallId: TOOL_CALL_ID,
+      policy: null, accountContext: firstPartyAccountContext(),
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      arguments: { target: "current_actor" },
+    };
+    const denied = await executeEnvironmentProbeGatewayCapability({
+      ...base, dependencies: dependencies({ resolveSubject: async () => subject,
+        authorizePlayerRelease: async () => false, dispatchProbe }),
+    });
+    expect(denied).toMatchObject({ ok: false, error: "permission_revoked" });
+    expect(dispatchProbe).not.toHaveBeenCalled();
+
+    let checks = 0;
+    const revoked = await executeEnvironmentProbeGatewayCapability({
+      ...base, dependencies: dependencies({ resolveSubject: async () => subject,
+        authorizePlayerRelease: async () => ++checks === 1,
+        dispatchProbe }),
+    });
+    expect(checks).toBe(2);
+    expect(dispatchProbe).toHaveBeenCalledTimes(1);
+    expect(revoked).toMatchObject({ ok: false, error: "permission_revoked" });
+    expect(JSON.stringify(revoked)).not.toContain("four inventory stacks");
+  });
+
+  it("uses only the GPT Live audience for an attested voice speaker", async () => {
+    const accountContext = firstPartyAccountContext();
+    accountContext.trusted_turn_actor_context = {
+      schema: "helix.realtime_room.turn_actor_context.v1",
+      origin: "realtime_voice", room_id: ROOM_ID,
+      requester_profile_id: membership.profileId,
+      realtime_session_id: "realtime:environment-probe",
+      participant_id: membership.participantId,
+      resolution: "resolved", resolution_source: "active_speaker_floor",
+      captured_at_ms: NOW.getTime(),
+    };
+    const authorizePlayerRelease = vi.fn(async (
+      _input: Parameters<EnvironmentProbeGatewayDependencies["authorizePlayerRelease"]>[0],
+    ) => true);
+    const result = await executeEnvironmentProbeGatewayCapability({
+      turnId: TURN_ID, toolCallId: TOOL_CALL_ID, policy: null,
+      accountContext, conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      arguments: { target: "current_actor" },
+      dependencies: dependencies({
+        resolveSubject: async () => ({ subjectBindingId: "subject:setup",
+          subjectNativeId: "11111111-2222-4333-8444-555555555555" }) as never,
+        authorizePlayerRelease,
+      }),
+    });
+    expect(result.ok).toBe(true);
+    expect(authorizePlayerRelease).toHaveBeenCalledTimes(2);
+    expect(authorizePlayerRelease.mock.calls[0][0]).toMatchObject({
+      audiences: ["gpt_live"],
+    });
+  });
+
+  it("admits a protected paired-Codex-only shelter probe without a GPT Live release", async () => {
+    const authorizePlayerRelease = vi.fn(async () => false);
+    const authorizeActor = vi.fn(async () => true);
+    const verifyTask = vi.fn(async () => {});
+    const input = { turnId: `${TURN_ID}:shelter`,
+      toolCallId: `${TOOL_CALL_ID}:shelter`, policy: null,
+      accountContext: firstPartyAccountContext(),
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      arguments: { target: "current_actor" },
+      trustedPairedCodexRelease: { localRoomId: ROOM_ID,
+        verifyTask, authorizeActor },
+      dependencies: dependencies({ authorizePlayerRelease,
+        resolveSubject: async () => ({ subjectBindingId: "subject:setup",
+          subjectNativeId: "11111111-2222-4333-8444-555555555555" }) as never }),
+    };
+    expect((await executeEnvironmentProbeGatewayCapability(input)).ok)
+      .toBe(true);
+    expect(verifyTask).toHaveBeenCalledTimes(2);
+    expect(authorizeActor).toHaveBeenCalledTimes(2);
+    expect(authorizePlayerRelease).not.toHaveBeenCalled();
+    const wrongRoom = await executeEnvironmentProbeGatewayCapability({
+      ...input, trustedPairedCodexRelease: {
+        ...input.trustedPairedCodexRelease, localRoomId: "room:other" } });
+    expect(wrongRoom).toMatchObject({ ok: false,
+      error: "permission_revoked" });
+    authorizeActor.mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const revoked = await executeEnvironmentProbeGatewayCapability(input);
+    expect(revoked).toMatchObject({ ok: false,
+      error: "permission_revoked" });
+  });
+
   it.each(["exact", "room", "source", "connector", "subject", "revoked-before-dispatch", "async-revoked-before-dispatch"])(
     "constrains first-party setup probes to the exact environment (%s)", async scenario => {
       const connector = await dependencies().materializeConnector!({} as never);
@@ -1298,6 +1420,28 @@ describe("environment probe workstation gateway", () => {
         }),
       }),
     );
+    voiceAccountContext.trusted_turn_actor_context = {
+      ...voiceAccountContext.trusted_turn_actor_context!,
+      origin: "discord_isolated_speech",
+      resolution_source: "reviewed_discord_speaker",
+      discord_authority: { item_id: `item_discord_stt_${"a".repeat(32)}`,
+        segment_id: `segment:${"a".repeat(64)}`,
+        link_id: "discord_room_speaker_link:11111111-1111-4111-8111-111111111111",
+        provider_call_id: "call:exact" },
+    };
+    const isolated = await executeEnvironmentProbeGatewayCapability({
+      turnId: `${TURN_ID}:isolated-speaker`,
+      toolCallId: `${TOOL_CALL_ID}:isolated-speaker`,
+      arguments: { target: "current_actor" }, policy: null,
+      accountContext: voiceAccountContext,
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: dependencies({
+        readRoom: async () => speakerRoom, resolveSubject, dispatchProbe,
+      }),
+    });
+    expect(isolated.ok).toBe(true);
+    expect(dispatchProbe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requestingParticipantId: speakerParticipantId }));
   });
 
   it("keeps typed room current_actor on the authenticated member when another speaker floor lingers", async () => {
@@ -1322,7 +1466,10 @@ describe("environment probe workstation gateway", () => {
         active_speaker_participant_id: speakerParticipantId,
       },
     };
-    const resolveSubject = vi.fn(async () => null);
+    const resolveSubject = vi.fn(async () => ({
+      subjectBindingId: "subject:owner",
+      subjectNativeId: "11111111-2222-4333-8444-555555555555",
+    }) as never);
     const dispatchProbe = vi.fn(dependencies().dispatchProbe!);
     const result = await executeEnvironmentProbeGatewayCapability({
       turnId: `${TURN_ID}:typed`,
@@ -1349,6 +1496,20 @@ describe("environment probe workstation gateway", () => {
         requestingParticipantId: membership.participantId,
       }),
     );
+  });
+
+  it("does not dispatch a player-targeted probe without a room subject binding", async () => {
+    const dispatchProbe = vi.fn(dependencies().dispatchProbe!);
+    const result = await executeEnvironmentProbeGatewayCapability({
+      turnId: TURN_ID, toolCallId: TOOL_CALL_ID,
+      arguments: { target: "current_actor" }, policy: null,
+      accountContext: firstPartyAccountContext(),
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: dependencies({ resolveSubject: async () => null, dispatchProbe }),
+    });
+    expect(result).toMatchObject({ ok: false,
+      error: "subject_binding_required" });
+    expect(dispatchProbe).not.toHaveBeenCalled();
   });
 
   it("fails closed when the frozen GPT Live participant is no longer present", async () => {

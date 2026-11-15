@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { newDb } from "pg-mem";
+import { DataType, newDb } from "pg-mem";
 import { afterEach, expect, it, vi } from "vitest";
 import { readTemporalPublicationClock } from "../../temporal-plans/temporal-publication-clock";
 import { auditTemporalCorrelatedBudget } from "../../temporal-plans/temporal-correlated-budget";
@@ -20,7 +20,7 @@ import { publishTemporalPerceptionFrontier } from "../../temporal-plans/temporal
 import { EnvironmentTemporalFrontierStore } from "../../temporal-plans/temporal-frontier-store";
 import * as perceptionContext from "../../temporal-plans/temporal-perception-context";
 import * as successorContext from "../../temporal-plans/temporal-successor-context";
-import { buildHelixEnvironmentAffordanceFrontier } from "@shared/helix-environment-time";
+import { buildHelixEnvironmentAffordanceFrontier, buildHelixEnvironmentTemporalPlan } from "@shared/helix-environment-time";
 import { recordEnvironmentActionEventBatch } from "../event-stream-store";
 import type { EnvironmentActionConnectorClaim } from "../../actions";
 import {
@@ -47,6 +47,10 @@ import * as membership from "../../../helix-ask/realtime-room/room-store";
 import { helixEnvironmentTimeSha256 } from "@shared/helix-environment-time";
 import { helixMinecraftFluidSequenceArgumentsSchema } from "@shared/helix-minecraft-fluid-sequence";
 import * as localDb from "../../../../db/client";
+import { chooseAndAdmitResponsesAction } from "../../temporal-plans/responses-action-choice-admit";
+import { reconcileResidentResponsesActionResult } from "../../temporal-plans/responses-action-resident-result";
+import { invokeResponsesActionActor } from "../../temporal-plans/responses-action-actor";
+import type { VerifiedHelixEnvironmentActionChoiceSource } from "@shared/helix-environment-action-choice";
 
 // The test creates its bounded schema below; the real client/snapshot writer
 // still owns the persistent pool and transaction durability path.
@@ -71,9 +75,13 @@ it
       process.env.HELIX_NATIVE_BROKER_ROUNDTRIP === "1";
     const wideRunway = roundtrip && process.env.HELIX_NATIVE_BROKER_WIDE_RUNWAY === "1";
     const continuous = roundtrip && process.env.HELIX_NATIVE_BROKER_CONTINUOUS === "1";
+    const responsesChoices = continuous && process.env.HELIX_NATIVE_BROKER_RESPONSES_CHOICES === "1";
+    const responsesDetour = responsesChoices && process.env.HELIX_NATIVE_BROKER_RESPONSES_DETOUR === "1";
     const continuousStop = continuous ? process.env.HELIX_NATIVE_BROKER_CONTINUOUS_STOP : undefined;
     const continuousLostThird = continuous && process.env.HELIX_NATIVE_BROKER_CONTINUOUS_LOST_THIRD === "1";
     const continuousLostBatchAck = continuous && process.env.HELIX_NATIVE_BROKER_CONTINUOUS_LOST_BATCH_ACK === "1";
+    if (responsesChoices && (continuousStop || continuousLostThird || continuousLostBatchAck))
+      throw new Error("Model-selected successors require the positive continuous fixture");
     if (continuousLostBatchAck && (continuousStop || continuousLostThird)) throw new Error("Choose one continuous fault per run");
     if (continuousLostThird && continuousStop) throw new Error("Choose one continuous fault per run");
     if (continuousStop && !["cancel", "emergency", "manual"].includes(continuousStop)) throw new Error("Unknown continuous stop fixture");
@@ -85,7 +93,7 @@ it
       ),
     );
     if (continuous) {
-      const recorded = JSON.parse(readFileSync("minecraft/helix-fabric-player-agent/build/native-continuous-runtime.json", "utf8"));
+      const recorded = JSON.parse(readFileSync(`minecraft/helix-fabric-player-agent/build/native-continuous-${responsesDetour ? "detour-" : ""}runtime.json`, "utf8"));
       native = { root: recorded.wires[0], child: recorded.wires[1],
         events: recorded.publications.filter((item: any) => item.path === "/requests/event").map((item: any) => item.body),
         batches: recorded.publications.filter((item: any) => item.path === "/events/batch").map((item: any) => item.body),
@@ -126,6 +134,8 @@ it
       await localDb.ensureDatabase();
     }
     const db = newDb();
+    db.public.registerFunction({ name: "clock_timestamp", returns: DataType.timestamptz,
+      implementation: () => new Date(), impure: true });
     const { Pool } = db.adapters.createPg();
     const pool = persistent ? localDb.getPool() : new Pool();
     try {
@@ -179,7 +189,7 @@ it
           ),
         );
         const compiledChain = continuous ? JSON.parse(readFileSync(
-          "minecraft/helix-fabric-player-agent/build/server-compiled-continuous-chain.json", "utf8")) : null;
+          `minecraft/helix-fabric-player-agent/build/server-compiled-${responsesDetour ? "collision-detour" : "continuous"}-chain.json`, "utf8")) : null;
         if (continuous) Object.assign(compiledPair, { root: compiledChain[0], child: compiledChain[1] });
         await pool.query(`CREATE TABLE helix_environment_action_requests (
         action_request_id text PRIMARY KEY, request_payload jsonb, status text,
@@ -194,7 +204,8 @@ it
         action_request_id text PRIMARY KEY, plan_id text, source_plan jsonb, compilation_artifact jsonb,
         resident_action_request_id text, checkpoint_association jsonb,
         previous_plan_id text, previous_plan_hash text, reasoning_binding_id text,
-        reasoning_binding_epoch integer, client_continuation_ref text);
+        reasoning_binding_epoch integer, client_continuation_ref text,
+        responses_decision_snapshot jsonb, responses_decision_snapshot_hash text);
         CREATE TABLE helix_environment_action_authorities (action_authority_id text);
         INSERT INTO helix_environment_action_authorities VALUES ('authority');
         CREATE TABLE helix_environment_durable_goals (goal_id text, current_sequence integer, status text);
@@ -317,6 +328,7 @@ it
             ALTER TABLE helix_environment_temporal_plan_admissions ADD COLUMN frontier_id text;
             ALTER TABLE helix_environment_temporal_plan_admissions ADD COLUMN goal_id text;
             ALTER TABLE helix_environment_temporal_plan_admissions ADD COLUMN goal_revision integer;
+            ALTER TABLE helix_environment_temporal_plan_admissions ADD COLUMN admitted_at timestamptz DEFAULT now();
             CREATE TABLE helix_environment_temporal_frontiers (frontier_id text, goal_id text, goal_revision integer,
               frontier_payload jsonb, payload_hash text, observed_at timestamptz, retained_until timestamptz,
               frontier_revision integer, observation_evidence_ref text, observation_producer_epoch_ref text,
@@ -561,6 +573,16 @@ it
                     plan: compiledPair.root.source,
                     compilation: compiledPair.root.artifact,
                     frontier: rootFrontier,
+                    association: {
+                      kind: "reasoning_binding",
+                      associationId: "fixture:binding",
+                      associationEpoch: 1,
+                      profileRef: "fixture:profile",
+                      runId: "run",
+                      roomId: "room",
+                      participantId: "participant",
+                      continuationRef: "fixture:continuation",
+                    },
                     binding: {
                       ...delivery.bindingStore.inspect(),
                       reasoning_binding_id: "fixture:binding",
@@ -610,6 +632,11 @@ it
             let deliveries = 0;
             let duplicatePickupChecks = 0;
             let reconciliations = 0;
+            const decisionLinks: Array<{ decision_id: string; action_request_id: string;
+              checkpoint_event_id: string; plan_hash: string }> = [];
+            const retainedSources: VerifiedHelixEnvironmentActionChoiceSource[] = [];
+            let detourReentry: { result_status: string; next_choice: string;
+              checkpoint_event_id: string } | null = null;
             let droppedBatch: any = null;
             let batchAckReplays = 0;
             const fixtureServer = createServer(async (req, res) => {
@@ -646,7 +673,7 @@ it
                     result: body,
                   });
                 } else if (req.url === "/events/batch") {
-                  result = await recordEnvironmentActionEventBatch({
+                  const recorded = await recordEnvironmentActionEventBatch({
                     claim,
                     batch: body,
                     ...(persistent
@@ -656,6 +683,10 @@ it
                             handler(pool),
                         }),
                   });
+                  result = { schema: "helix.environment_event_batch_receipt.v1",
+                    batch_id: recorded.batch.batch_id,
+                    latest_event_sequence: recorded.digest.latest_event_sequence,
+                    replayed: recorded.replayed };
                   if (continuousLostBatchAck) {
                     if (droppedBatch === null) {
                       expect((result as any).replayed).toBe(false);
@@ -680,11 +711,12 @@ it
                     const successor = continuous ? compiledChain[deliveries] : compiledPair.child;
                     const predecessor = continuous ? compiledChain[deliveries - 1] : compiledPair.root;
                     const successorRequest = continuous ? continuousRequests[deliveries] : childRequest;
-                    const projection = (
+                    const checkpointRow = (
                       await pool.query(
-                        "SELECT event_payload FROM helix_environment_events ORDER BY sequence DESC LIMIT 1",
+                        "SELECT event_payload,event_hash FROM helix_environment_events ORDER BY sequence DESC LIMIT 1",
                       )
-                    ).rows[0].event_payload;
+                    ).rows[0];
+                    const projection = checkpointRow.event_payload;
                     serverTiming.successor_evidence_read_ms = elapsedMs();
                     const planIdentity = successor.source.identity;
                     // Fixture authority/perception resolution; publication, schema,
@@ -713,14 +745,24 @@ it
                       goalId: planIdentity.goal_id, expectedRevision: planIdentity.goal_revision,
                     } as never, new EnvironmentTemporalFrontierStore(roomDatabase.withSharedRealtimeRoomTransaction));
                     serverTiming.successor_admission_start_ms = elapsedMs();
-                    await enqueueEnvironmentAction(
-                      { profileId: "fixture:profile", request: successorRequest },
+                    const admitSuccessor = (request: typeof successorRequest, responsesDecisionSnapshot?: unknown) => enqueueEnvironmentAction(
+                      { profileId: "fixture:profile", request },
                       {
                         retention: {
                           preflight: {
                             plan: successor.source,
                             compilation: successor.artifact,
                             frontier,
+                            association: {
+                              kind: "reasoning_binding",
+                              associationId: "fixture:binding",
+                              associationEpoch: 1,
+                              profileRef: "fixture:profile",
+                              runId: "run",
+                              roomId: "room",
+                              participantId: "participant",
+                              continuationRef: "fixture:continuation",
+                            },
                             binding: {
                               ...delivery.bindingStore.inspect(),
                               reasoning_binding_id: "fixture:binding",
@@ -735,6 +777,7 @@ it
                             eventId: projection.event_id,
                             checkpointId: body.checkpoint_id,
                           },
+                          ...(responsesDecisionSnapshot ? { responsesDecisionSnapshot } : {}),
                         } as never,
                         revalidateTask: () => {
                           if (!bindingActive)
@@ -742,6 +785,124 @@ it
                         },
                       },
                     );
+                    if (responsesChoices && (responsesDetour || deliveries <= 2)) {
+                      const binding = { profileRef: "fixture:profile", bindingId: "fixture:binding",
+                        bindingEpoch: 1, clientContinuationRef: "fixture:continuation", runId: "run" };
+                      const candidate = { candidate_id: deliveries === 1 ? "advance:first" : deliveries === 2 ? "advance:measured_progress" : "detour:collision",
+                        action_code: deliveries === 3 ? "navigate_to_waypoint" : "walk_to_waypoint",
+                        target_ref: deliveries === 1 ? "waypoint:first" : deliveries === 2 ? "waypoint:follow_on" : "waypoint:detour",
+                        estimated_units: 22,
+                        plan: successor.source, compilation: { target: "serial" as const, options: {
+                          mutation_scope: { world_mutation_allowed: false, max_block_mutations: 0,
+                            max_inventory_transfers: 0, allowed_block_ids: [], allowed_regions: [], combat_allowed: false },
+                        } } };
+                      const source: VerifiedHelixEnvironmentActionChoiceSource = {
+                        context: { run_id: "run", reasoning_binding_id: binding.bindingId,
+                          binding_epoch: binding.bindingEpoch,
+                          environment_id: planIdentity.environment_id, source_id: planIdentity.source_id,
+                          subject_id: planIdentity.subject_id, goal_id: planIdentity.goal_id,
+                          goal_revision: planIdentity.goal_revision,
+                          predecessor_plan_id: successor.source.previous_plan_id,
+                          predecessor_plan_hash: successor.source.previous_plan_hash,
+                          checkpoint_id: body.checkpoint_id,
+                          checkpoint_event_id: projection.event_id,
+                          checkpoint_event_hash: checkpointRow.event_hash,
+                          observation_ref: projection.event_id,
+                          observation_revision: planIdentity.observation_revision,
+                          affordance_revision: planIdentity.affordance_revision,
+                          producer_epoch: planIdentity.producer_epoch,
+                          authority_id: planIdentity.authority_id,
+                          authority_revision: planIdentity.authority_revision,
+                          monotonic_origin_id: successor.source.clocks.monotonic.origin_id,
+                          current_unit: projection.attributes.clock.tick_index,
+                          current_monotonic_ms: Math.floor(projection.attributes.clock.monotonic.elapsed_ms),
+                          maximum_proposal_horizon_units: 40,
+                          maximum_proposal_lifetime_ms: 2000,
+                          interruption_pending: false },
+                        observation_summary: JSON.stringify({
+                          event_type: projection.event_type,
+                          checkpoint_id: body.checkpoint_id,
+                          game_tick: projection.attributes.clock.world_tick_index,
+                          position: projection.attributes.actor.position,
+                          horizontal_collision: projection.attributes.actor.horizontal_collision,
+                        }),
+                        candidates: [{ candidate_id: candidate.candidate_id,
+                          plan_id: successor.source.plan_id, plan_hash: successor.source.plan_hash,
+                          action_code: candidate.action_code, target_ref: candidate.target_ref,
+                          estimated_units: candidate.estimated_units }],
+                      };
+                      const fakeResponse = () => new Response(JSON.stringify({
+                        id: `response:fixture:${deliveries}`, object: "response", status: "completed",
+                        error: null, incomplete_details: null,
+                        output: [{ type: "message", role: "assistant", status: "completed",
+                          content: [{ type: "output_text", text: JSON.stringify({
+                            choice_id: candidate.candidate_id, rationale_code: "route_clear" }) }] }],
+                      }), { status: 200 });
+                      const providerTransport = vi.fn(async (menu: { observation_summary: string }) => {
+                        const observation = JSON.parse(menu.observation_summary);
+                        expect(observation.position.x).toBe(deliveries === 1 ? 0 : deliveries === 2 ? 2.1 : 4.2);
+                        if (deliveries === 3) expect(observation.horizontal_collision).toBe(true);
+                        return fakeResponse();
+                      });
+                      const modelInput = {
+                        actor: { model: "fixture:model", providerTransport,
+                          requestedHorizonUnits: 22, requestedLifetimeMs: 1000 },
+                        trustedCandidates: [candidate],
+                        createLoadVerifiedSource: () => async () => source,
+                        temporal: { context: { profileId: binding.profileRef,
+                          participantId: "participant", runId: "run", goalId: planIdentity.goal_id,
+                          expectedRevision: planIdentity.goal_revision, roomId: "room",
+                          turnId: `fixture:turn:${deliveries}`, priorTurnId: "fixture:prior",
+                          probeRequestId: "fixture:probe" },
+                          association: { kind: "reasoning_binding", associationId: binding.bindingId,
+                            associationEpoch: binding.bindingEpoch, profileRef: binding.profileRef,
+                            runId: binding.runId, roomId: "room", participantId: "participant",
+                            continuationRef: binding.clientContinuationRef },
+                          frontierId: frontier.frontier_id },
+                        binding, request: successorRequest,
+                      };
+                      const taskStore = { verifyTaskAssociation: async () => {
+                        if (!bindingActive) throw new Error("fixture_binding_revoked");
+                      } };
+                      const admissionDependencies = {
+                        readVerifiedNavEqAcceptance: async () => ({ status: "live_accepted",
+                          profile_ref: binding.profileRef, adapter_id: successor.source.adapter_id,
+                          adapter_version: successor.source.adapter_version,
+                          resident_executor_version: successor.source.resident_executor_version,
+                          artifact_hash: successor.source.plan_hash,
+                          evidence_ref: "fixture:nav-eq-accepted" }),
+                        temporalPreflight: (async ({ plan }: any) => ({ plan,
+                          preflight_only: true, execution_authority: false })) as never,
+                        admitPlan: (async (input: any) => admitSuccessor({
+                          ...successorRequest, provider_execution_id: input.request.provider_execution_id,
+                          idempotency_key: input.request.idempotency_key,
+                        }, input.responsesDecisionSnapshot)) as never,
+                      };
+                      if (deliveries === 1) {
+                        const stale = await chooseAndAdmitResponsesAction({ ...modelInput,
+                          actor: { ...modelInput.actor, providerTransport: async () => {
+                            source.context.authority_revision++;
+                            return fakeResponse();
+                          } } } as never, taskStore as never, async () => {},
+                        admissionDependencies as never);
+                        expect(stale).toMatchObject({ status: "blocked", reason: "no_action_proposal",
+                          model_choice_recorded: false, native_result_verified: false });
+                        expect((await pool.query(
+                          "SELECT action_request_id FROM helix_environment_action_requests WHERE action_request_id='child:1'",
+                        )).rows).toEqual([]);
+                        source.context.authority_revision--;
+                      }
+                      const selected = await chooseAndAdmitResponsesAction(modelInput as never,
+                        taskStore as never, async () => {}, admissionDependencies as never);
+                      expect(selected, "A fake model choice must enter the real broker before native pickup")
+                        .toMatchObject({ status: "admitted", model_choice_recorded: true,
+                          native_result_verified: false,
+                          decision_action_link: { choice_id: candidate.candidate_id,
+                            action_request_id: successorRequest.action_request_id } });
+                      if (selected.status !== "admitted") throw new Error("fixture_model_choice_not_admitted");
+                      decisionLinks.push(selected.decision_action_link);
+                      expect(providerTransport).toHaveBeenCalledTimes(1);
+                    } else await admitSuccessor(successorRequest);
                     serverTiming.successor_admission_end_ms = elapsedMs();
                     if (continuous && deliveries === 3) {
                       // A newer authenticated publication supersedes the
@@ -902,6 +1063,8 @@ it
                     continuous
                       ? continuousLostThird
                         ? "& $env:HELIX_NATIVE_GRADLE_PATH --no-daemon --max-workers=1 test --rerun -x runGameTest --tests '*PlayerActionRuntimeTransportTest.continuousCompiledChainLostThirdResponseNeverReplaysDelivery'; exit $LASTEXITCODE"
+                        : responsesDetour
+                        ? "& $env:HELIX_NATIVE_GRADLE_PATH --no-daemon --max-workers=1 test --rerun -x runGameTest --tests '*PlayerActionRuntimeTransportTest.continuousModelSelectedCollisionDetourPublishesNativeResult'; exit $LASTEXITCODE"
                         : continuousStop === "cancel"
                         ? "& $env:HELIX_NATIVE_GRADLE_PATH --no-daemon --max-workers=1 test --rerun -x runGameTest --tests '*PlayerActionRuntimeTransportTest.continuousCompiledChainCancellationDiscardsThirdSuccessor'; exit $LASTEXITCODE"
                         : continuousStop === "emergency"
@@ -927,6 +1090,7 @@ it
                         ? "1"
                         : "0",
                       HELIX_NATIVE_BROKER_FIXTURE_ORIGIN: `http://127.0.0.1:${port}`,
+                      ...(responsesDetour ? { HELIX_NATIVE_BROKER_RESPONSES_DETOUR: "1" } : {}),
                     },
                   },
                 );
@@ -1006,19 +1170,159 @@ it
                 expect(requests.find((request: any) => request.action_request_id === "root")?.status).toBe("succeeded");
                 expect(requests.find((request: any) => request.action_request_id === "child:3")?.status).toBe("succeeded");
                 expect((await pool.query("SELECT action_request_id FROM helix_environment_action_results")).rows).toEqual([{ action_request_id: "root" }]);
-                const nativeRun = JSON.parse(readFileSync("minecraft/helix-fabric-player-agent/build/native-continuous-runtime.json", "utf8"));
-                expect(nativeRun.moving_ticks).toBe(84);
+                if (responsesChoices) {
+                  expect(decisionLinks).toHaveLength(responsesDetour ? 3 : 2);
+                  const expectedChoices = ["advance:first", "advance:measured_progress", "detour:collision"];
+                  for (const [index, link] of decisionLinks.entries()) {
+                    const retained = (await pool.query(
+                      "SELECT responses_decision_snapshot,responses_decision_snapshot_hash FROM helix_environment_temporal_plan_admissions WHERE action_request_id=$1",
+                      [link.action_request_id],
+                    )).rows[0];
+                    expect(retained.responses_decision_snapshot).toMatchObject({
+                      proposal: { decision_id: link.decision_id, plan_hash: link.plan_hash,
+                        choice_id: expectedChoices[index],
+                        context: { checkpoint_event_id: link.checkpoint_event_id } },
+                      source: { context: { checkpoint_event_id: link.checkpoint_event_id } },
+                    });
+                    expect(retained.responses_decision_snapshot_hash)
+                      .toBe(helixEnvironmentTimeSha256(retained.responses_decision_snapshot));
+                    const admitted = (await pool.query(
+                      "SELECT request_payload FROM helix_environment_action_requests WHERE action_request_id=$1",
+                      [link.action_request_id],
+                    )).rows[0].request_payload;
+                    expect(admitted.provider_execution_id).toBe(link.decision_id);
+                    const checkpointEvent = (await pool.query(
+                      "SELECT event_hash FROM helix_environment_events WHERE event_id=$1",
+                      [link.checkpoint_event_id],
+                    )).rows[0];
+                    expect(retained.responses_decision_snapshot.proposal.context.checkpoint_event_hash)
+                      .toBe(checkpointEvent.event_hash);
+                    retainedSources.push(retained.responses_decision_snapshot.source);
+                  }
+                  expect(decisionLinks[1].decision_id).not.toBe(decisionLinks[0].decision_id);
+                  expect(decisionLinks[1].checkpoint_event_id).not.toBe(decisionLinks[0].checkpoint_event_id);
+                  expect(retainedSources[1].context.current_unit)
+                    .toBeGreaterThan(retainedSources[0].context.current_unit);
+                  expect(JSON.parse(retainedSources[1].observation_summary).position.x)
+                    .toBeGreaterThan(JSON.parse(retainedSources[0].observation_summary).position.x);
+                  if (responsesDetour) {
+                    expect(decisionLinks[2].decision_id).not.toBe(decisionLinks[1].decision_id);
+                    expect(decisionLinks[2].checkpoint_event_id).not.toBe(decisionLinks[1].checkpoint_event_id);
+                    expect(JSON.parse(retainedSources[2].observation_summary)).toMatchObject({
+                      horizontal_collision: true,
+                      position: { x: 4.2 },
+                    });
+                  }
+                }
+                const nativeRun = JSON.parse(readFileSync(`minecraft/helix-fabric-player-agent/build/native-continuous-${responsesDetour ? "detour-" : ""}runtime.json`, "utf8"));
+                expect(nativeRun.moving_ticks).toBe(responsesDetour ? 82 : 84);
+                if (responsesDetour) {
+                  expect(nativeRun.wires[3].temporal_plan.plan_id).toBe("plan:continuous:collision-detour");
+                  const reactionCodes = nativeRun.publications.filter((item: any) => item.path === "/requests/event")
+                    .map((item: any) => item.body?.measurements?.resident_child_navigation_reaction?.local_reaction_code).filter(Boolean);
+                  expect(reactionCodes).toContain("navigation_align");
+                  expect(reactionCodes).toContain("navigation_advance");
+                }
                 const terminal = nativeRun.publications.find((item: any) => item.path === "/requests/result").body;
                 const beforeReplay = (await pool.query("SELECT action_request_id,status,attempt_count,completed_at,updated_at FROM helix_environment_action_requests ORDER BY action_request_id")).rows;
                 expect((await submitEnvironmentActionResult({ claim, result: terminal })).replayed).toBe(true);
                 expect((await pool.query("SELECT action_request_id,status,attempt_count,completed_at,updated_at FROM helix_environment_action_requests ORDER BY action_request_id")).rows).toEqual(beforeReplay);
                 await expect(submitEnvironmentActionResult({ claim, result: { ...terminal, summary: "conflicting replay" } })).rejects.toMatchObject({ code: "action_result_conflict" });
+                if (responsesDetour) {
+                  const resultRead = vi.spyOn(roomDatabase, "readSharedRealtimeRoomDatabase")
+                    .mockResolvedValue(deliveryDb as never);
+                  try {
+                    const measured = await reconcileResidentResponsesActionResult({
+                      link: decisionLinks[2],
+                      binding: { profileRef: "fixture:profile", bindingId: "fixture:binding",
+                        bindingEpoch: 1, clientContinuationRef: "fixture:continuation", runId: "run" },
+                    } as never, { verifyTaskAssociation: async () => {
+                      if (!bindingActive) throw new Error("fixture_binding_revoked");
+                    } } as never);
+                    expect(measured).toMatchObject({ status: "reconciled",
+                      action_request_id: "child:3", resident_action_request_id: "root",
+                      outcome: "succeeded", native_result_verified: true,
+                      goal_progress_verified: false, automatic_retry_allowed: false });
+                    if (measured.status !== "reconciled") throw new Error("native_detour_result_not_reconciled");
+                    const finalRow = (await pool.query(
+                      "SELECT event_id,event_hash,event_payload FROM helix_environment_events ORDER BY sequence DESC LIMIT 1",
+                    )).rows[0];
+                    const finalProjection = finalRow.event_payload;
+                    expect(finalProjection.attributes.actor.position.x).toBe(8.4);
+                    const previousPlan = compiledChain[3].source;
+                    const { plan_hash: _previousHash, ...nextDraft } = previousPlan;
+                    const nextStart = previousPlan.watermarks.committed_through_unit;
+                    const currentMs = Math.floor(finalProjection.attributes.clock.monotonic.elapsed_ms);
+                    const nextPlan = buildHelixEnvironmentTemporalPlan({ ...nextDraft,
+                      plan_id: "plan:continuous:post-detour-review",
+                      previous_plan_id: previousPlan.plan_id,
+                      previous_plan_hash: previousPlan.plan_hash,
+                      identity: { ...previousPlan.identity,
+                        observation_revision: previousPlan.identity.observation_revision + 1,
+                        affordance_revision: previousPlan.identity.affordance_revision + 1 },
+                      clocks: { ...previousPlan.clocks,
+                        environment: { ...previousPlan.clocks.environment, sequence: nextStart },
+                        monotonic: { ...previousPlan.clocks.monotonic, elapsed_ms: currentMs } },
+                      monotonic_deadline_elapsed_ms: currentMs + 2_000,
+                      watermarks: { ...previousPlan.watermarks, decision_unit: nextStart,
+                        stop_unit: nextStart + 22, committed_through_unit: nextStart + 23 },
+                      nodes: previousPlan.nodes.map((node: any) => node.kind === "action" ? { ...node,
+                        timing: { ...node.timing, earliest_start_unit: nextStart,
+                          latest_start_unit: nextStart } } : node),
+                    });
+                    const nextSource: VerifiedHelixEnvironmentActionChoiceSource = {
+                      context: { ...retainedSources[2].context,
+                        predecessor_plan_id: previousPlan.plan_id,
+                        predecessor_plan_hash: previousPlan.plan_hash,
+                        checkpoint_id: "checkpoint:post-detour-result",
+                        checkpoint_event_id: finalRow.event_id,
+                        checkpoint_event_hash: finalRow.event_hash,
+                        observation_ref: measured.evidence_ref,
+                        observation_revision: nextPlan.identity.observation_revision,
+                        affordance_revision: nextPlan.identity.affordance_revision,
+                        current_unit: finalProjection.attributes.clock.tick_index,
+                        current_monotonic_ms: currentMs },
+                      observation_summary: JSON.stringify({ native_outcome: measured.outcome,
+                        final_position: finalProjection.attributes.actor.position,
+                        controls_released: measured.controls_released,
+                        goal_progress_verified: measured.goal_progress_verified }),
+                      candidates: [{ candidate_id: "continue:post-detour", action_code: "navigate_to_waypoint",
+                        target_ref: "waypoint:next", estimated_units: 22,
+                        plan_id: nextPlan.plan_id, plan_hash: nextPlan.plan_hash }],
+                    };
+                    const nextTransport = vi.fn(async (menu: { observation_summary: string }) => {
+                      expect(JSON.parse(menu.observation_summary)).toMatchObject({
+                        native_outcome: "succeeded", final_position: { x: 8.4 },
+                        controls_released: true, goal_progress_verified: false,
+                      });
+                      return new Response(JSON.stringify({ id: "response:post-detour", object: "response",
+                        status: "completed", error: null, incomplete_details: null,
+                        output: [{ type: "message", role: "assistant", status: "completed",
+                          content: [{ type: "output_text", text: JSON.stringify({
+                            choice_id: "hold_safe", rationale_code: "await_goal_review" }) }] }] }),
+                      { status: 200 });
+                    });
+                    const nextChoice = await invokeResponsesActionActor({ model: "fixture:model",
+                      hostDecisionId: "decision:post-detour", requestedHorizonUnits: 8,
+                      requestedLifetimeMs: 200, loadVerifiedSource: async () => nextSource,
+                      providerTransport: nextTransport as never });
+                    expect(nextTransport).toHaveBeenCalledTimes(1);
+                    expect(nextChoice).toMatchObject({ status: "proposed", execution_authority: false,
+                      proposal: { choice_id: "hold_safe", context: {
+                        predecessor_plan_id: previousPlan.plan_id,
+                        checkpoint_event_id: finalRow.event_id } } });
+                    detourReentry = { result_status: measured.status,
+                      next_choice: nextChoice.status === "proposed" ? nextChoice.proposal.choice_id : nextChoice.status,
+                      checkpoint_event_id: finalRow.event_id };
+                  } finally { resultRead.mockRestore(); }
+                }
                 if (continuousLostBatchAck) {
                   expect(droppedBatch).not.toBeNull();
                   expect(batchAckReplays).toBe(1);
                 }
-                writeFileSync(`minecraft/helix-fabric-player-agent/build/native-continuous-broker${continuousLostBatchAck ? "-lost-batch-ack" : ""}.json`, JSON.stringify({
+                writeFileSync(`minecraft/helix-fabric-player-agent/build/native-continuous-broker${responsesDetour ? "-detour" : continuousLostBatchAck ? "-lost-batch-ack" : ""}.json`, JSON.stringify({
                   requests, admissionDiagnostics, deliveryDiagnostics, frontierDiagnostics,
+                  ...(responsesDetour ? { decisionLinks, detourReentry } : {}),
                   duplicate_pickup_checks: duplicatePickupChecks,
                   moving_ticks: nativeRun.moving_ticks,
                   ...(continuousLostBatchAck ? { dropped_batch_id: droppedBatch.batch_id, batch_ack_replays: batchAckReplays } : {}),
@@ -1481,7 +1785,8 @@ it
         );
       }
       const counts = await pool.query("SELECT * FROM helix_environment_events");
-      expect(counts.rows).toHaveLength(native.batches.length);
+      expect(counts.rows).toHaveLength(native.batches.reduce(
+        (total: number, batch: { events: unknown[] }) => total + batch.events.length, 0));
       await expect(
         recordEnvironmentActionEventBatch({
           claim: { ...claim, subjectBindingId: "wrong-player" },

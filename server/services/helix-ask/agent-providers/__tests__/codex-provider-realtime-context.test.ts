@@ -11,7 +11,14 @@ import {
   resetRealtimeStagePlayAskHandoffsForTests,
 } from "../../live-source/realtime-stage-play-handoff";
 import { buildRealtimeTranscriptObservation } from "../../realtime-session/route-boundary";
-import { codexProvider } from "../codex-provider";
+import {
+  codexProvider,
+  explicitlyAdmittedMutatingCapabilityIdsForQuestion,
+  runtimeProviderAdmittedCapabilityIdsForQuestion,
+} from "../codex-provider";
+import { buildToolCallAdmissionDecision } from "../../tool-call-admission";
+import { resolveRealtimeTranscriptSourceTargetIntent } from
+  "../../realtime-session/worker-admission";
 import { readWorkstationGatewayCallRequestsForTurn } from "../explicit-workstation-gateway";
 import { buildHelixAccountCapabilityPolicy } from "@shared/helix-account-session";
 import { materializeRealtimeConversationContext } from "../realtime-conversation-context";
@@ -69,6 +76,35 @@ describe("Codex provider Realtime conversation context", () => {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+  });
+
+  it("projects spatial, catalog and command tools for a spoken Minecraft build", () => {
+    const question = "In the connected Minecraft world, build a wall around my house.";
+    const sourceTargetIntent = resolveRealtimeTranscriptSourceTargetIntent({
+      handoffId: "handoff:spoken-build-projection",
+      threadId: "helix-ask:room:shared_realtime_room:spoken-build-projection",
+      transcriptText: question,
+    });
+    const toolCallAdmission = buildToolCallAdmissionDecision({
+      turnId: "ask:spoken-build-projection",
+      promptText: question,
+      sourceTargetIntent,
+    });
+    const command = "com.casimirbot.minecraft.command";
+    const spatial = "com.casimirbot.minecraft.spatial_region.inspect";
+    const catalog = "com.casimirbot.minecraft.command.catalog";
+    const projected = runtimeProviderAdmittedCapabilityIdsForQuestion({
+      question,
+      admittedCapabilityIds: [spatial, catalog, command, "workstation.set_language"],
+      admittedToolFamilies: ["live_environment"],
+      mutatingCapabilityIds: [command, "workstation.set_language"],
+      explicitlyAdmittedMutatingCapabilityIds:
+        explicitlyAdmittedMutatingCapabilityIdsForQuestion({
+          question,
+          toolCallAdmission,
+        }),
+    });
+    expect(projected).toEqual([catalog, command, spatial].sort());
   });
 
   it("places bounded prior Live context before the verbatim current user request", async () => {
@@ -226,6 +262,20 @@ describe("Codex provider Realtime conversation context", () => {
       realtimeConversationContext: mismatched,
       gatewayConversationThreadId: "helix-ask:room:shared_realtime_room:test",
       nowMs: 402,
-    })).trusted_turn_actor_context).toBeUndefined();
+    })).trusted_turn_actor_context).toMatchObject({
+      participant_id: null,
+      resolution: "unavailable",
+      resolution_source: "speaker_unavailable",
+    });
+    await expect(codexProvider.runTurn({
+      runtime: "codex", route: "/ask/turn",
+      workstationAccountContext: baseAccountContext,
+      body: { turn_id: "ask:mismatched-room-handoff", question: "Check another participant instead.",
+        thread_id: "helix-ask:room:shared_realtime_room:test",
+        route_metadata: current.route_metadata },
+    })).rejects.toMatchObject({
+      code: "realtime_room_handoff_authority_unavailable",
+      status: 409,
+    });
   });
 });

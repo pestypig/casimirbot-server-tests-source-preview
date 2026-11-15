@@ -29,7 +29,12 @@ import { getLatestMinecraftSpatialEpisodeForRoom } from "../services/situation-r
 import { resolveProfileMinecraftSource } from "../services/situation-room/profile-source-registry";
 import { upsertSituationSourceBinding } from "../services/situation-room/situation-source-binding-store";
 import { upsertLiveContinuationJob } from "../services/situation-room/live-continuation-job-store";
-import { createLiveAnswerEnvironment } from "../services/situation-room/live-answer-environment-store";
+import {
+  createLiveAnswerEnvironment,
+  resetLiveAnswerEnvironments,
+} from "../services/situation-room/live-answer-environment-store";
+import { buildHelixRealtimeStagePlayContextPack } from
+  "../services/helix-ask/realtime-session/context-pack";
 
 const createApp = async (): Promise<express.Express> => {
   const { planRouter } = await import("../routes/agi.plan");
@@ -278,6 +283,7 @@ describe("Minecraft world-event ingest", () => {
   }, 30000);
 
   it("diverts exact admitted protected batches into the minimal observation lane", async () => {
+    resetLiveAnswerEnvironments();
     const roomId = "shared_realtime_room:protected-boundary";
     const sourceId = "source:room-ingress:protected-boundary";
     const worldId = "minecraft:minehut:protected-boundary";
@@ -378,6 +384,11 @@ describe("Minecraft world-event ingest", () => {
     ).toBe(2);
     expect(getLatestMinecraftWorldSenseContextForRoom(roomId)).toBeNull();
     expect(getLatestMinecraftSpatialEpisodeForRoom(roomId)).toBeNull();
+    expect(buildHelixRealtimeStagePlayContextPack({
+      realtimeSessionId: "realtime:protected-boundary",
+      threadId: `helix-ask:room:${roomId}`,
+      nowMs: Date.parse("2026-07-26T12:00:02.000Z"),
+    }).environment_situation).toEqual([]);
     expect(
       resolveProfileMinecraftSource({
         profile_id: "profile:protected-owner",

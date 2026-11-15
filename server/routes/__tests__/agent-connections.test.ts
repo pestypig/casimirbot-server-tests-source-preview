@@ -129,6 +129,7 @@ const setup = (input?: { bindings?: HelixAgentAccountBindingProjection[]; presen
   pairingDeliveryService?: Parameters<typeof createAgentConnectionsRouter>[0]["pairingDeliveryService"];
   pairingLedgerRepository?: Parameters<typeof createAgentConnectionsRouter>[0]["pairingLedgerRepository"];
   readPairingDeviceTrust?: Parameters<typeof createAgentConnectionsRouter>[0]["readPairingDeviceTrust"];
+  readPersonalClientTrust?: Parameters<typeof createAgentConnectionsRouter>[0]["readPersonalClientTrust"];
   validatePairingEnvironment?: Parameters<typeof createAgentConnectionsRouter>[0]["validatePairingEnvironment"];
   resolveRunAssociation?: Parameters<typeof createAgentConnectionsRouter>[0]["resolveRunAssociation"];
   prepareEnvironmentSession?: Parameters<typeof createAgentConnectionsRouter>[0]["prepareEnvironmentSession"];
@@ -156,6 +157,7 @@ const setup = (input?: { bindings?: HelixAgentAccountBindingProjection[]; presen
     pairingLedgerRepository: input?.pairingLedgerRepository,
     pairingDeliveryService: input?.pairingDeliveryService,
     readPairingDeviceTrust: input?.readPairingDeviceTrust,
+    readPersonalClientTrust: input?.readPersonalClientTrust,
     validatePairingEnvironment: input?.validatePairingEnvironment,
     bindingStore: { listBindings } as never,
     coordinationStore,
@@ -174,9 +176,9 @@ const setup = (input?: { bindings?: HelixAgentAccountBindingProjection[]; presen
   return { app, listBindings, coordinationStore, reasoningStore, resolveSession };
 };
 
-const getReadiness = (app: express.Express, profile = "codex_app") =>
+const getReadiness = (app: express.Express, profile = "codex_app", route?: string) =>
   request(app)
-    .get(`/api/account/session/agent-connections/readiness?client_profile=${profile}`)
+    .get(`/api/account/session/agent-connections/readiness?client_profile=${profile}${route ? `&connection_route=${route}` : ""}`)
     .set("Cookie", `helix_session=${SESSION_ID}`);
 
 describe("owner-scoped AI app connection readiness", () => {
@@ -710,7 +712,52 @@ describe("owner-scoped AI app connection readiness", () => {
       .get("/api/account/session/agent-connections/readiness?client_profile=codex_app")
       .expect(401);
     await getReadiness(app, "unknown-client").expect(400);
+    await getReadiness(app, "codex_app", "invalid-route").expect(400);
     expect(listBindings).not.toHaveBeenCalled();
+  });
+
+  it("projects personal stdio presence only after current owner and grant verification", async () => {
+    const clientId = `personal_mcp:sha256:${"a".repeat(64)}`;
+    const readPersonalClientTrust = vi.fn(async () => true);
+    const h = setup({ bindings: [], presence: [presence({authenticated_mcp_client_ref:clientId})],
+      readPersonalClientTrust });
+    const response = await getReadiness(h.app, "codex_app", "local_stdio").expect(200);
+    expect(response.body).toMatchObject({oauth_binding_ref:null,
+      authenticated_mcp_client_ref:clientId,proof_basis:"authenticated_presence_tool",
+      readiness:{client_authorization:"active",client_presence:"online",catalog_sync:"current"}});
+    expect(readPersonalClientTrust).toHaveBeenCalledWith({sessionId:SESSION_ID,profileId:PROFILE_ID,clientId});
+    expect(h.listBindings).not.toHaveBeenCalled();
+    readPersonalClientTrust.mockResolvedValue(false);
+    const denied = await getReadiness(h.app, "codex_app", "local_stdio").expect(200);
+    expect(denied.body).toMatchObject({authenticated_mcp_client_ref:null,proof_basis:"none",
+      readiness:{client_authorization:"missing",client_presence:"offline"}});
+  });
+
+  it("does not use an OAuth link to authorize a personal stdio presence", async () => {
+    const clientId = `personal_mcp:sha256:${"b".repeat(64)}`;
+    const trust = vi.fn(async () => false);
+    const h = setup({ presence:[presence({authenticated_mcp_client_ref:clientId})],
+      readPersonalClientTrust:trust });
+    const local = await getReadiness(h.app, "codex_app", "local_stdio").expect(200);
+    expect(local.body).toMatchObject({oauth_binding_ref:null,proof_basis:"none",
+      readiness:{client_authorization:"missing",client_presence:"offline"}});
+    const oauth = await getReadiness(h.app, "codex_app", "external_oauth").expect(200);
+    expect(oauth.body).toMatchObject({oauth_binding_ref:"binding-owned",proof_basis:"none",
+      readiness:{client_authorization:"active",client_presence:"offline"}});
+    expect(trust).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask the personal grant verifier about another profile or service", async () => {
+    const clientId = `personal_mcp:sha256:${"c".repeat(64)}`;
+    const trust = vi.fn(async () => true);
+    const h = setup({bindings:[],presence:[
+      presence({authenticated_mcp_client_ref:clientId,authenticated_profile_ref:"profile-other"}),
+      presence({authenticated_mcp_client_ref:clientId,service_instance_ref:"service-other"}),
+    ],readPersonalClientTrust:trust});
+    const response = await getReadiness(h.app,"codex_app","local_stdio").expect(200);
+    expect(response.body).toMatchObject({proof_basis:"none",authenticated_mcp_client_ref:null,
+      readiness:{client_authorization:"missing",client_presence:"offline"}});
+    expect(trust).not.toHaveBeenCalled();
   });
 
   it("projects exact authenticated presence without claiming client-kind verification", async () => {

@@ -33,18 +33,135 @@ const fixture = () => {
     status: "pending" as const, event_ref: null }));
   const finish = vi.fn(async (_input: unknown, _eventRef: string) => ({ dispatch_ref: "native_room_dispatch:one", client_event_ref: "native_room_handoff:one",
     status: "queued" as const, event_ref: "reasoning_steering:one" }));
-  let deviceId = "device:one", connectionRef = "process:one";
+  let deviceId = "device:one", connectionRef = "process:one", remote = attachment;
   const connection = { identityFor: () => ({ authority: "https://rooms.test", connectionRef }),
+    discoverOwnerNode: vi.fn(async () => ({ attachment: remote })),
     claimOwnerNodeHandoff: vi.fn(async () => ({})),
+    readHostedMinecraftContext: vi.fn(async () => ({ available: true,
+      world_id: "minecraft:world:exact" })),
     listOwnerNodeHandoffs: vi.fn(async () => [{ ...capture }]) };
+  const readWorldLink = vi.fn(async () => ({
+    world_identity_match: true as const,
+    command_route_admitted: false as const,
+    content_role: "world_identity_diagnostic_not_action_authority" as const,
+  }));
   const connectionFor = vi.fn(() => connection as unknown as NativeSharedLiveRoomConnection);
   const input = { account, request, access, authorizeRequest: vi.fn(async () => {}) };
   const dependencies = { connection: connectionFor, deviceId: () => deviceId, authorize, validate, validatePreparation: validate,
-    selections: { inspect }, dispatches: { prepare, finish } };
+    selections: { inspect }, dispatches: { prepare, finish }, readWorldLink,
+    listWorldPairs: vi.fn(async () => []) };
   return { input, dependencies, record, capture, task, inspect, authorize, validate, resolveOwnedDurablePreparationTarget,
-    dispatch, prepare, finish, connection, connectionFor, setDevice: () => { deviceId = "device:changed"; },
-    setConnection: () => { connectionRef = "process:changed"; }, run: () => dispatchNativeHostedRoomInstruction(input, dependencies) };
+    dispatch, prepare, finish, connection, connectionFor, readWorldLink,
+    setDevice: () => { deviceId = "device:changed"; },
+    setConnection: () => { connectionRef = "process:changed"; },
+    setRemote: (value: typeof attachment) => { remote = value; },
+    run: () => dispatchNativeHostedRoomInstruction(input, dependencies) };
 };
+
+it("dispatches reviewed Minecraft speech only while hosted and local worlds match", async () => {
+  const f = fixture();
+  Object.assign(f.connection, { readReviewedOwnerInstruction: vi.fn(async () => ({
+    instruction_text: f.input.request.instruction_text,
+    expires_at: new Date(Date.now() + 120_000).toISOString(),
+  })) });
+  const { instruction_text: _text, ...selection } = f.input.request;
+  const receipt = await dispatchNativeHostedRoomInstruction({ ...f.input,
+    request: { ...selection, use_reviewed_transfer: true,
+      minecraft_world: { hosted_source_binding_id: "room_source_binding:hosted",
+        local_environment_binding_id: "environment:local" } } },
+  f.dependencies);
+  expect(receipt).toMatchObject({ instruction_queued: true,
+    minecraft_world_identity_match: true,
+    minecraft_command_authority_granted: false,
+    execution_authority: false });
+  expect(f.readWorldLink).toHaveBeenCalledWith({
+    ownerProfileId: f.input.account.profileId,
+    hostedRoomId: f.input.request.room_id,
+    hostedWorldId: "minecraft:world:exact",
+    localEnvironmentBindingId: "environment:local",
+  });
+  expect(f.connection.readHostedMinecraftContext.mock.calls.length)
+    .toBeGreaterThan(1);
+  expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({
+    roomMission: expect.objectContaining({ minecraftWorld: {
+      hostedSourceBindingId: "room_source_binding:hosted",
+      localEnvironmentBindingId: "environment:local",
+      worldId: "minecraft:world:exact", commandAuthorityGranted: false,
+    } }),
+  }));
+});
+
+it("freezes an owner-selected build footprint in the reviewed world instruction without granting commands", async () => {
+  const f = fixture();
+  Object.assign(f.connection, { readReviewedOwnerInstruction: vi.fn(async () => ({
+    instruction_text: f.input.request.instruction_text,
+    expires_at: new Date(Date.now() + 120_000).toISOString(),
+  })) });
+  const { instruction_text: _text, ...selection } = f.input.request;
+  const expectedBuild = { schema: "helix.native_reviewed_build_plan.v1",
+    regions: [{ from: { x: -52, y: 69, z: 4 },
+      to: { x: -48, y: 71, z: 4 },
+      expected_block: "minecraft:stone_bricks" }] };
+  const receipt = await dispatchNativeHostedRoomInstruction({ ...f.input,
+    request: { ...selection, use_reviewed_transfer: true,
+      minecraft_world: { hosted_source_binding_id: "room_source_binding:hosted",
+        local_environment_binding_id: "environment:local",
+        expected_build: expectedBuild } } }, f.dependencies);
+  expect(receipt).toMatchObject({ instruction_queued: true,
+    minecraft_command_authority_granted: false, execution_authority: false });
+  expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({
+    roomMission: expect.objectContaining({ minecraftWorld:
+      expect.objectContaining({ worldId: "minecraft:world:exact",
+        expectedBuild, commandAuthorityGranted: false }) }),
+  }));
+});
+
+it("rejects an oversized build footprint before claiming a hosted capture", async () => {
+  const f = fixture();
+  const { instruction_text: _text, ...selection } = f.input.request;
+  await expect(dispatchNativeHostedRoomInstruction({ ...f.input,
+    request: { ...selection, use_reviewed_transfer: true,
+      minecraft_world: { hosted_source_binding_id: "room_source_binding:hosted",
+        local_environment_binding_id: "environment:local",
+        expected_build: { schema: "helix.native_reviewed_build_plan.v1",
+          regions: [{ from: { x: 0, y: 69, z: 0 },
+            to: { x: 4096, y: 69, z: 0 },
+            expected_block: "minecraft:stone_bricks" }] } } } },
+    f.dependencies)).rejects.toThrow();
+  expect(f.connection.claimOwnerNodeHandoff).not.toHaveBeenCalled();
+  expect(f.prepare).not.toHaveBeenCalled();
+  expect(f.dispatch).not.toHaveBeenCalled();
+});
+
+it.each(["wrong-world", "local-mismatch", "changed-after-prepare"])(
+  "does not dispatch reviewed Minecraft speech with %s", async reason => {
+    const f = fixture();
+    Object.assign(f.connection, { readReviewedOwnerInstruction: vi.fn(async () => ({
+      instruction_text: f.input.request.instruction_text,
+      expires_at: new Date(Date.now() + 120_000).toISOString(),
+    })) });
+    if (reason === "wrong-world") f.connection.readHostedMinecraftContext
+      .mockResolvedValue({ available: false, world_id: null } as never);
+    if (reason === "local-mismatch") f.readWorldLink.mockResolvedValue({
+      world_identity_match: false, command_route_admitted: false,
+      content_role: "world_identity_diagnostic_not_action_authority",
+    });
+    if (reason === "changed-after-prepare") f.prepare.mockImplementationOnce(async () => {
+      f.connection.readHostedMinecraftContext.mockResolvedValue({
+        available: true, world_id: "minecraft:world:changed" });
+      return { dispatch_ref: "native_room_dispatch:one",
+        client_event_ref: "native_room_handoff:one",
+        status: "pending" as const, event_ref: null };
+    });
+    const { instruction_text: _text, ...selection } = f.input.request;
+    await expect(dispatchNativeHostedRoomInstruction({ ...f.input,
+      request: { ...selection, use_reviewed_transfer: true,
+        minecraft_world: { hosted_source_binding_id:
+          "room_source_binding:hosted",
+          local_environment_binding_id: "environment:local" } } },
+    f.dependencies)).rejects.toThrow();
+    expect(f.dispatch).not.toHaveBeenCalled();
+  });
 
 it("derives capture authority, queues only after persisted intent and returns a non-content receipt", async () => {
   const f = fixture(); const receipt = await f.run();
@@ -154,4 +271,42 @@ it("does not queue when native request authorization is lost during intent persi
   });
   await expect(f.run()).rejects.toThrow("native session revoked");
   expect(f.dispatch).not.toHaveBeenCalled(); expect(f.finish).not.toHaveBeenCalled();
+});
+
+it("dispatches a new instruction through a renewed reservation on the selected node", async () => {
+  const f = fixture();
+  const renewed = { ...f.record.attachment!,
+    attachment_ref: "room_owner_attachment:77777777-7777-4777-8777-777777777777", revision: 2 };
+  f.record.attachment = { ...f.record.attachment!, expires_at: "2020-01-01T00:00:00Z" };
+  f.setRemote(renewed);
+  await expect(f.run()).resolves.toMatchObject({ instruction_queued: true });
+  expect(f.connection.claimOwnerNodeHandoff).toHaveBeenCalledWith(
+    f.input.account, f.input.request.room_id, renewed, expect.anything(), expect.any(String));
+  expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({ roomMission:
+    expect.objectContaining({ hosted: expect.objectContaining({ attachment: renewed }) }) }));
+});
+
+it("rejects a different or expired owner node before preparing dispatch", async () => {
+  for (const remote of [
+    { ...fixture().record.attachment!, node_ref: `room_node:sha256:${"b".repeat(64)}` },
+    { ...fixture().record.attachment!, expires_at: "2020-01-01T00:00:00Z" },
+  ]) {
+    const f = fixture(); f.setRemote(remote);
+    await expect(f.run()).rejects.toMatchObject({ code: "hosted_room_selection_changed" });
+    expect(f.prepare).not.toHaveBeenCalled();
+    expect(f.dispatch).not.toHaveBeenCalled();
+  }
+});
+
+it("stops before claim if a same-node reservation rotates after intent persistence", async () => {
+  const f = fixture();
+  f.prepare.mockImplementationOnce(async () => {
+    f.setRemote({ ...f.record.attachment!,
+      attachment_ref: "room_owner_attachment:77777777-7777-4777-8777-777777777777", revision: 2 });
+    return { dispatch_ref: "native_room_dispatch:one", client_event_ref: "native_room_handoff:one",
+      status: "pending" as const, event_ref: null };
+  });
+  await expect(f.run()).rejects.toMatchObject({ code: "hosted_room_selection_changed" });
+  expect(f.connection.claimOwnerNodeHandoff).not.toHaveBeenCalled();
+  expect(f.dispatch).not.toHaveBeenCalled();
 });

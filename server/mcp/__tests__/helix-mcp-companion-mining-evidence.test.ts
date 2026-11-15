@@ -106,24 +106,28 @@ const exactArguments = () => ({
 
 describe("private authenticated MCP C3 companion mining evidence", () => {
   it("admits the exact owner through the hash-pinned default runtime", async () => {
-    const connection = await connect({ roomControlService: roomControl("owner") });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-01T00:00:00.000Z"));
     try {
-      const names = (await connection.client.listTools()).tools.map((tool) => tool.name);
-      expect(names).toContain(HELIX_MINECRAFT_COMPANION_MINING_EVIDENCE_READ_TOOL);
-      expect(names).toContain(HELIX_MINECRAFT_COMPANION_ROOM_MINING_EVIDENCE_READ_TOOL);
-      const result = await connection.client.callTool({
-        name: HELIX_MINECRAFT_COMPANION_MINING_EVIDENCE_READ_TOOL,
-        arguments: exactArguments(),
-      });
-      expect(result.isError, JSON.stringify(result)).not.toBe(true);
-      expect(result.structuredContent).toMatchObject({
-        evidence: {
-          controller_artifact_hash: EVIDENCE.controller_artifact_hash,
-          custody_revision: EVIDENCE.custody_revision,
-          zero_duplication_or_loss: true,
-        },
-      });
-    } finally { await connection.close(); }
+      const connection = await connect({ roomControlService: roomControl("owner") });
+      try {
+        const names = (await connection.client.listTools()).tools.map((tool) => tool.name);
+        expect(names).toContain(HELIX_MINECRAFT_COMPANION_MINING_EVIDENCE_READ_TOOL);
+        expect(names).toContain(HELIX_MINECRAFT_COMPANION_ROOM_MINING_EVIDENCE_READ_TOOL);
+        const result = await connection.client.callTool({
+          name: HELIX_MINECRAFT_COMPANION_MINING_EVIDENCE_READ_TOOL,
+          arguments: exactArguments(),
+        });
+        expect(result.isError, JSON.stringify(result)).not.toBe(true);
+        expect(result.structuredContent).toMatchObject({
+          evidence: {
+            controller_artifact_hash: EVIDENCE.controller_artifact_hash,
+            custody_revision: EVIDENCE.custody_revision,
+            zero_duplication_or_loss: true,
+          },
+        });
+      } finally { await connection.close(); }
+    } finally { vi.useRealTimers(); }
   });
 
   it("keeps injected C3 readers developer-only", async () => {

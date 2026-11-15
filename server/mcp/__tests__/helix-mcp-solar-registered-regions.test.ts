@@ -71,16 +71,15 @@ describe('exact-image NOAA region projection through developer MCP',()=>{
     expect(current).toHaveBeenCalledWith('hmiContinuum');
   });
 
-  it('rejects missing scope and omits the tool on public, attenuated and device catalogs',async()=>{
+  it('rejects missing scope and omits the tool on attenuated and device catalogs',async()=>{
     const current=vi.fn(async()=>receipt);
     const withoutScope=principal();withoutScope.scopes.clear();
     await withMcp(withoutScope,current,async client=>{
       expect((await client.callTool({name:TOOL,arguments:{channel:'hmiContinuum'}})).isError).toBe(true);
     });
-    for(const mode of ['public','attenuated','device'] as const){
+    for(const mode of ['attenuated','device'] as const){
       const actor=principal();
-      if(mode==='public')actor.accountType='user';
-      if(mode!=='device')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+      if(mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
       await withMcp(actor,current,async client=>{
         expect((await client.listTools()).tools.some(item=>item.name===TOOL)).toBe(false);
       },mode==='device');

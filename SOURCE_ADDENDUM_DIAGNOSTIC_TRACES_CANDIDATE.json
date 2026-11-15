@@ -1,0 +1,62 @@
+{
+  "status": "unpublished_source_proposal_pending_coordinated_release",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "canonical_source_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_source_state": "Material uncommitted changes on shared main; exact selected bytes below. No private history exported.",
+  "files": [
+    {
+      "path": "server/__tests__/demonstration-retarget-trace.test.ts",
+      "canonical_sha256": "74dfbe0e70c57ca51006628dceae5ffb6871df46d704b52cd035e797c35adcf2",
+      "export_sha256": "74dfbe0e70c57ca51006628dceae5ffb6871df46d704b52cd035e797c35adcf2",
+      "bytes": 6847,
+      "transformation": "CRLF to LF only",
+      "previous_proposal_sha256": null
+    },
+    {
+      "path": "server/__tests__/demonstration-tenant-scope.test.ts",
+      "canonical_sha256": "c3171a0c6bbfc11ac1fbdbf36ad2e742fed1e3ba559322353afe254156df556e",
+      "export_sha256": "c3171a0c6bbfc11ac1fbdbf36ad2e742fed1e3ba559322353afe254156df556e",
+      "bytes": 8435,
+      "transformation": "CRLF to LF only",
+      "previous_proposal_sha256": null
+    },
+    {
+      "path": "server/__tests__/navigation-diagnostic-trace.test.ts",
+      "canonical_sha256": "2e73d9ba302133691f0a78992c6af47c9399b060a1ee9e8f11f127dacfa88332",
+      "export_sha256": "2e73d9ba302133691f0a78992c6af47c9399b060a1ee9e8f11f127dacfa88332",
+      "bytes": 7279,
+      "transformation": "CRLF to LF only",
+      "previous_proposal_sha256": null
+    }
+  ],
+  "scope": "Post-R382 navigation upload retention and explicitly uncertified navigation/demonstration-plan traces; benchmark trace identity repair. Demonstration capture and handback now preserve the resolved tenant scope.",
+  "rights": "Selected authored first-party source, tests and documentation under the existing owner-confirmed MIT policy. Imported packages and external material are not bundled.",
+  "qualification": {
+    "focused_canonical_tests": 54,
+    "test_files": 8,
+    "changed_root_typecheck": "10 roots and 303 compiled files pass",
+    "release_gate": "FAIL at ADAPTER_CONSTRAINT_POLICY: whole-candidate package/build and broad schema qualification remain unknown; not a standalone preview result"
+  },
+  "source_review": [
+    "The earlier route exclusions were direct-authority-boundary classifications, not discovered embedded credentials. The complete selected route sources and their registration/tenant boundary were reviewed for this source-only proposal.",
+    "The route registration conditionally requires AGI JWT authorization; training trace resolves tenant claims/headers and filters scoped retrieval. Demonstration capture now records the existing tenant guard identity, and handback filters evidence by that identity. Existing header fallback and local unscoped mode remain deployment-policy limitations. Source publication does not qualify live authorization or multi-tenant deployment.",
+    "No sign-in material, current profile identifiers, user messages, game data, audit logs, private local paths, signed capabilities or generated binaries are exported.",
+    "Test credentials/certificates and trace IDs are explicit synthetic fixtures; test-owned temporary directories are bounded before cleanup.",
+    "Diagnostic records reject gate-pass and certificate claims; certificate-backed robotics movement requirements are unchanged.",
+    "The new tenant test signs tokens with a random test-only secret and synthetic tenant/subject values; no production token, account, profile or trace is included."
+  ],
+  "omitted_dependencies": "Other first-party client/server/shared modules and runtime registration, configuration, auth, persistence environment and external packages remain separately supplied. This selection is not a runnable platform.",
+  "remaining": [
+    "Complete full source freeze, build, installed/deployed checks and coordinated publication approval."
+  ],
+  "in_running_R382": false,
+  "published": false,
+  "selected_export_validation": {
+    "source_parity": "pass; line endings normalized to LF only",
+    "typescript_syntax": "pass",
+    "changed_file_allowlist": "pass",
+    "bounded_content_review": "Complete proposed tree and reachable public history scanned; all matches exactly match earlier adjudicated findings; no new selected-file findings.",
+    "tenant_followup": "Four selected source/test/doc files across server and server-tests proposals; no runtime or deployment acceptance claim.",
+    "publication": "pending coordinated full-candidate review"
+  }
+}

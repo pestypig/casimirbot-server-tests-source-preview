@@ -124,7 +124,9 @@ it.runIf(process.env.HELIX_NATIVE_PUBLICATION_INTEGRATION === "1").each(["single
     vi.restoreAllMocks();
     await db.resetDbClient();
     vi.unstubAllEnvs();
-    for (const file of [snapshot, `${snapshot}.tmp`]) if (fs.existsSync(file)) unlinkSync(file);
+    for (const file of [snapshot, `${snapshot}.tmp`, `${snapshot}.last-good`]) {
+      if (fs.existsSync(file)) unlinkSync(file);
+    }
     rmdirSync(directory);
   }
 });
@@ -180,7 +182,9 @@ it.runIf(process.env.HELIX_NATIVE_PUBLICATION_INTEGRATION === "1")("persists nat
     expect((await db.getPool().query("SELECT action_request_id FROM helix_environment_action_results")).rows).toEqual([{ action_request_id: "root" }]);
   } finally {
     vi.restoreAllMocks(); await db.resetDbClient(); vi.unstubAllEnvs();
-    for (const file of [snapshot, `${snapshot}.tmp`]) if (fs.existsSync(file)) unlinkSync(file);
+    for (const file of [snapshot, `${snapshot}.tmp`, `${snapshot}.last-good`]) {
+      if (fs.existsSync(file)) unlinkSync(file);
+    }
     rmdirSync(directory);
   }
 });

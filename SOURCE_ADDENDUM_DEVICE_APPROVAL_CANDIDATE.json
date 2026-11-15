@@ -1,0 +1,37 @@
+{
+  "status": "unpublished_source_proposal_pending_release_review",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "canonical_source_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_source_state": "Shared main with material uncommitted updates; exact source hashes recorded below. No canonical history exported.",
+  "files": [
+    {
+      "path": "server/routes/__tests__/personal-mcp-p1-context.test.ts",
+      "canonical_sha256": "86343d4385a2d0c57e97bff467ed62a02ec4aa73cdedc109144e317cc2b654f8",
+      "export_sha256": "86343d4385a2d0c57e97bff467ed62a02ec4aa73cdedc109144e317cc2b654f8",
+      "bytes": 10534,
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "scope": "Synthetic device approval and native context boundary tests.",
+  "rights": "Selected authored first-party TypeScript under the existing owner-confirmed MIT source policy. Imported packages are not bundled.",
+  "review": [
+    "Per-launch desktop secret and current native owner identity remain required.",
+    "Domain approval still binds subject, profile, installation, device, account status, factor status and recovery generation.",
+    "Website factor revision must equal its website account revision. The independent desktop revision is checked by native grant issuance/resume.",
+    "Test identifiers and repeated-character secret are explicit synthetic fixtures; no live profile, key, session, approval or game authority is included.",
+    "The matching historical R372 patch has a retained 62-check verification receipt. This is not a new installed or current full-suite result."
+  ],
+  "omitted_dependencies": "Other first-party account, cookie, installed-security, domain-authority and desktop modules plus external packages remain separate. This addendum is not independently buildable.",
+  "remaining": [
+    "Resolve the full candidate source freeze and coordinated publication approval.",
+    "Qualify actual installed and deployed behavior separately."
+  ],
+  "current_validation": {
+    "focused_canonical_tests_passed": 10,
+    "test_files": 2,
+    "selected_export_syntax": "PASS",
+    "selected_export_parity": "Exact canonical source with CRLF to LF only",
+    "content_review": "Full proposed tree and all reachable public blobs screened; flagged matches adjudicated as filename substrings or explicit synthetic fixtures. No unresolved hits. Review-metadata-only follow-up scanned separately.",
+    "not_proven": "Standalone preview build, live auth, installed acceptance or complete release qualification."
+  }
+}

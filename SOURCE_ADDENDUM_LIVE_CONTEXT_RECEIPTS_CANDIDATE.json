@@ -1,0 +1,35 @@
+{
+  "schema": "casimirbot.live_context_receipts_candidate.v1",
+  "observed_at": "2026-11-15T01:39:49.680272+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Exact dirty-source hashes; not a clean committed freeze.",
+  "files": [
+    {
+      "path": "server/__tests__/helix.ask.live-source-mail-tool.test.ts",
+      "canonical_sha256": "8df121acec956ed705e8f51c2b74cd8f3a1ff086b01ba8c2c7a76f749ace51f5",
+      "export_sha256": "8df121acec956ed705e8f51c2b74cd8f3a1ff086b01ba8c2c7a76f749ace51f5",
+      "previous_export_sha256": "b47974fde87b075ed5a381ee624bd8e8bc4fb07baf8645cf153c685f7c3341c2",
+      "transformation": "CRLF to LF only",
+      "bytes": 432708
+    }
+  ],
+  "scope": "Existing shared context types preserve optional interpreter provenance, absent prior predictions and goal-context update IDs; the existing mail test checks ID preservation in artifact, produced and evidence refs.",
+  "qualification": {
+    "regression_before_fix": "one test fails on missing goalContextUpdateIds",
+    "related_tests": 27,
+    "adapter_type_diagnostics": 0,
+    "full_dependency_typecheck": "still fails",
+    "remaining_dependency_diagnostics": 72,
+    "shared_javascript_unchanged": true
+  },
+  "rights_review": "Changes to already selected first-party source. Only optional type fields and fixture assertions are added. No third-party implementation, personal data, account state or live credentials are added.",
+  "dependencies": "Existing imports are unchanged. The omitted private live-environment adapter runtime is not added by these exports; these previews are not a standalone deployment or test suite.",
+  "limits": [
+    "Synthetic source evidence, not installed Minecraft or attended GPT Live acceptance.",
+    "Context receipts remain evidence-only and grant no game action, voice consent or terminal authority.",
+    "Source freeze, exact publication approval and coordinated release remain pending."
+  ],
+  "published": false,
+  "source_frozen": false
+}

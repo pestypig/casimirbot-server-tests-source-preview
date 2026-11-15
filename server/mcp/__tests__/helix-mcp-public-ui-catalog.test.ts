@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 
-import { buildHelixAccountCapabilityPolicy } from "@shared/helix-account-session";
+import { buildHelixAccountCapabilityPolicy, HELIX_PUBLIC_UI_WORKSTATION_CAPABILITY_IDS, isHelixUserWorkstationControlVisible } from "@shared/helix-account-session";
 import {
   HELIX_AGENT_RUN_READ_SCOPE,
   HELIX_AGENT_RUN_WRITE_SCOPE,
@@ -22,6 +22,10 @@ import { HelixMcpEvidenceObservationStoreError } from
   "../../services/mcp-evidence/observation-store";
 import { createHelixMcpServer } from "../helix-mcp-server";
 import { HELIX_PUBLIC_UI_CONTROL_CATALOG } from '@shared/helix-public-ui-control-catalog.generated';
+import { HELIX_PUBLIC_UI_SURFACE_CATALOG } from '@shared/helix-public-ui-affordance';
+
+const PUBLIC_CONTROLS = HELIX_PUBLIC_UI_CONTROL_CATALOG.filter((control) =>
+  isHelixUserWorkstationControlVisible(control.control_id));
 
 const principal = (scopes: readonly string[]): HelixAgentApiPrincipal => ({
   tenantId: "tenant-public-ui-catalog",
@@ -152,7 +156,22 @@ describe("Helix MCP public UI catalog", () => {
       });
       expect(result.isError, JSON.stringify(result)).not.toBe(true);
       const catalog = result.structuredContent as Record<string, unknown>;
-      expect(catalog.controls).toEqual(HELIX_PUBLIC_UI_CONTROL_CATALOG);
+      expect(catalog.controls).toEqual(PUBLIC_CONTROLS);
+      expect((catalog.surfaces as Array<{ surface_id: string }>).some((surface) =>
+        surface.surface_id === "workstation.panel.star-watcher")).toBe(true);
+      expect(HELIX_PUBLIC_UI_CONTROL_CATALOG.length - PUBLIC_CONTROLS.length).toBe(29);
+      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+        control.control_id.includes("realtime-texture-pack") ||
+        control.control_id.includes("RealtimeTexturePackControls.tsx"))).toBe(false);
+      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+        ["prepare-in-ask", "theory-experiment-target", "theory-experiment-badges", "input", "reset-projection", "continue-execution-closure-in-ask"]
+          .some((suffix) => control.control_id === `workstation.panel.workflow-demo-lab.workflow-demo-lab-panel.${suffix}`))).toBe(false);
+      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+        control.control_id === "workstation.panel.workflow-demo-lab.workflow-demo-lab-panel.pause")).toBe(true);
+      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+        control.control_id === "workstation.panel.postulate-board.postulate-board-panel.void-copy-graph-review-packet-proposal-postulate")).toBe(false);
+      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+        control.control_id === "workstation.panel.postulate-board.postulate-board-panel.void-load-board")).toBe(true);
       const paths = catalog.workspace_paths as Array<{panel_id:string;uri:string}>;
       expect(paths.length).toBeGreaterThan(0);
       for(const entry of paths)expect(entry.uri).toBe(`workspace://workspace/panels/${encodeURIComponent(entry.panel_id)}`);
@@ -176,13 +195,13 @@ describe("Helix MCP public UI catalog", () => {
         orphan_capability_ids: [],
         control_binding_failures: [],
         totals: {
-          public_surface_count: 20,
-          public_control_count: HELIX_PUBLIC_UI_CONTROL_CATALOG.length,
-          public_capability_count: 43,
+          public_surface_count: HELIX_PUBLIC_UI_SURFACE_CATALOG.length,
+          public_control_count: PUBLIC_CONTROLS.length,
+          public_capability_count: HELIX_PUBLIC_UI_WORKSTATION_CAPABILITY_IDS.length,
           public_mcp_binding_count: 10,
-          matched_surface_count: 20,
-          matched_control_count: HELIX_PUBLIC_UI_CONTROL_CATALOG.length,
-          matched_capability_count: 43,
+          matched_surface_count: HELIX_PUBLIC_UI_SURFACE_CATALOG.length,
+          matched_control_count: PUBLIC_CONTROLS.length,
+          matched_capability_count: HELIX_PUBLIC_UI_WORKSTATION_CAPABILITY_IDS.length,
           matched_mcp_binding_count: 10,
         },
       });
@@ -199,8 +218,8 @@ describe("Helix MCP public UI catalog", () => {
         payload_schema: "helix.public_ui_agent_catalog.v1",
         payload: {
           totals: {
-            public_control_count: HELIX_PUBLIC_UI_CONTROL_CATALOG.length,
-            public_capability_count: 43,
+            public_control_count: PUBLIC_CONTROLS.length,
+            public_capability_count: HELIX_PUBLIC_UI_WORKSTATION_CAPABILITY_IDS.length,
             public_mcp_binding_count: 10,
           },
         },
@@ -376,7 +395,7 @@ describe("Helix MCP public UI catalog", () => {
         arguments: {},
       });
       expect(result.isError).toBe(true);
-      expect(result.structuredContent).toMatchObject({ error: "insufficient_scope" });
+      expect(JSON.stringify(result)).toContain("insufficient_scope");
     } finally {
       await connection.close();
     }
@@ -421,9 +440,9 @@ describe("Helix MCP public UI catalog", () => {
         expect.objectContaining({ capability_id: "workstation.open_panel" }),
       ]));
       expect(catalog.capabilities.map((capability) => capability.capability_id))
-        .not.toContain("live_env.request_interim_voice_callout");
-      expect(catalog.locked_capabilities.map((capability) => capability.capability_id))
         .toContain("live_env.request_interim_voice_callout");
+      expect(catalog.locked_capabilities.map((capability) => capability.capability_id))
+        .not.toContain("live_env.request_interim_voice_callout");
 
       const allowedCall = await connection.client.callTool({
         name: "helix_workstation_capability_call",

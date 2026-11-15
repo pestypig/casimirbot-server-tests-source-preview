@@ -9,6 +9,7 @@ import {
   isActiveWorkstationContextPrompt,
 } from "../workstation-active-context-intent";
 import { arbitrateAskSourceTarget } from "../ask-source-target-arbitrator";
+import { HELIX_REGISTERED_WORKSTATION_PANEL_IDS } from "@shared/helix-workstation-panel-ids.generated";
 
 describe("internet-search arbitration for workstation context", () => {
   it.each([
@@ -99,6 +100,9 @@ describe("internet-search arbitration for workstation context", () => {
     "What is active in Stage Play Badge Graph right now?",
     "Summarize the current workstation task manager.",
     "Check the live answer environment status.",
+    "Inspect Device Check before pairing.",
+    "What is the Connections, Billing & Security panel showing?",
+    "Summarize the current Solar Globe panel.",
   ])(
     "recognizes registered workstation surfaces as local scope: %s",
     (prompt) => {
@@ -106,6 +110,28 @@ describe("internet-search arbitration for workstation context", () => {
       expect(detectInternetSearchIntent(prompt).searchRequested).toBe(false);
     },
   );
+
+  it("recognizes every registered panel without a second source-admission allowlist", () => {
+    for (const panelId of HELIX_REGISTERED_WORKSTATION_PANEL_IDS) {
+      expect(hasKnownWorkstationSurfaceScopeCue(`Inspect the ${panelId} panel`), panelId).toBe(true);
+    }
+  });
+
+  it.each([
+    "Do not search the web; explain the phrase 'Device Check panel'.",
+    "If I later ask about the Solar Globe panel, explain what evidence would be needed.",
+    "Earlier I asked about the Connections, Billing & Security panel; summarize that request.",
+    'The screen text says "Inspect Device Check"; explain the wording.',
+  ])("keeps contextual named-panel mentions from requesting web search: %s", prompt => {
+    expect(hasKnownWorkstationSurfaceScopeCue(prompt)).toBe(true);
+    expect(detectInternetSearchIntent(prompt).searchRequested).toBe(false);
+  });
+
+  it("keeps an affirmative web request alongside a newly recognized panel", () => {
+    expect(detectInternetSearchIntent(
+      "Inspect Device Check and search the web for current API endpoints.",
+    ).searchRequested).toBe(true);
+  });
 
   it("still admits an explicit web request alongside Situation Room context", () => {
     const prompt =

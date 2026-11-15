@@ -6,6 +6,7 @@ import {
 import {
   HELIX_DEVELOPER_ACCOUNT_POLICY,
   HELIX_USER_ACCOUNT_POLICY,
+  HELIX_USER_DEVELOPER_ONLY_FEATURE_REASONS,
 } from "@shared/helix-account-session";
 
 describe("Helix language model policy", () => {
@@ -22,6 +23,8 @@ describe("Helix language model policy", () => {
     expect(policy.exact_model_override_requested).toBe(true);
     expect(policy.exact_model_override_allowed).toBe(false);
     expect(policy.exact_model_override_rejected_reason).toBe("exact_model_override_requires_developer_account");
+    expect(HELIX_USER_ACCOUNT_POLICY.locked_features).toContain("exact_model_override");
+    expect(HELIX_USER_DEVELOPER_ONLY_FEATURE_REASONS.exact_model_override).toMatch(/payer-bound/u);
     expect(policy.resolved_model).not.toBe("gpt-5.5-pro");
     expect(policy.assistant_answer).toBe(false);
     expect(policy.terminal_eligible).toBe(false);
@@ -36,6 +39,7 @@ describe("Helix language model policy", () => {
     });
 
     expect(policy.selection_source).toBe("developer_override");
+    expect(HELIX_DEVELOPER_ACCOUNT_POLICY.feature_flags).toContain("exact_model_override");
     expect(policy.resolved_model).toBe("gpt-5.5-pro");
     expect(policy.tool_surface_tier).toBe("developer");
     expect(policy.persistence_scope).toBe("session");

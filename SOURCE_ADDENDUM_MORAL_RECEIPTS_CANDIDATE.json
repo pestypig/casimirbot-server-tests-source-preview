@@ -1,0 +1,33 @@
+{
+  "schema": "casimirbot.moral_receipts_candidate.v1",
+  "observed_at": "2026-11-15T02:45:07.367093+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Reviewed dirty-source bytes; not a frozen commit.",
+  "files": [
+    {
+      "path": "server/services/helix-ask/__tests__/moral-graph-reflection-gateway-observation.test.ts",
+      "canonical_sha256": "5e752955ebdfb71d90566760b621e021a80c0ed19695f0000dae040e70ca265d",
+      "export_sha256": "b0ab2996c7c152ed4841cb8f90828117b704cefdf505322b2d4d917c774af7c9",
+      "previous_export_sha256": "c2deeac91ce98c5e0b22aa34c6e8e9756d7ac679df9083d544505d69db179911",
+      "transformation": "CRLF to LF only",
+      "bytes": 4297
+    }
+  ],
+  "scope": "Mediation validator/builder type alignment and a gateway regression for blocked-action reasons.",
+  "qualification": {
+    "local_tests": 26,
+    "regression_reproduced": 1,
+    "remaining_dependency_diagnostics": 22,
+    "installed": false
+  },
+  "rights_review": "Bounded first-party modifications to previously selected contracts, builder and a synthetic gateway test. No new real account IDs, credentials, private paths, third-party content or package dependencies.",
+  "dependencies": "The gateway regression imports its existing private implementation module and the existing deterministic reflection tool. It requires the canonical workspace to execute; the preview is not standalone. Shared domain/tension types already belong to the selected contract.",
+  "limits": [
+    "Reflection remains advisory, nonterminal and not executable. Blocked reason projection adds no authority.",
+    "The private gateway implementation remains held for whole-file first-publication review.",
+    "Full compilation, source freeze, installed qualification and publication remain open."
+  ],
+  "published": false,
+  "source_frozen": false
+}

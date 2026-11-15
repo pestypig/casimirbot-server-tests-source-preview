@@ -65,6 +65,15 @@ describe("friends and voice party persistence schema", () => {
     });
   });
 
+  it("does not mask a missing local sign-in as a domain coordination failure", async () => {
+    vi.stubEnv("CASIMIR_DESKTOP_HOST", "1");
+    const app = express();
+    app.use(express.json());
+    app.use("/api/agi", friendsPartiesRouter);
+    const result = await request(app).get("/api/agi/friends-parties").expect(401);
+    expect(result.body.error).toBe("friends_parties_auth_required");
+  });
+
   it("fails an authenticated desktop-local route closed without domain coordination", async () => {
     vi.stubEnv("NODE_ENV", "test");
     vi.stubEnv("DATABASE_URL", "");
@@ -85,7 +94,7 @@ describe("friends and voice party persistence schema", () => {
     expect(result.body).toMatchObject({
       schema: "helix.friends_parties.response.v1",
       ok: false,
-      error: "friends_parties_coordination_unavailable",
+      error: "friends_parties_not_configured",
     });
   });
 

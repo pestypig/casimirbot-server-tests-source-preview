@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 import { expect, it, vi } from "vitest";
-import { reviewNativeHostedRoomResults, shareNativeHostedRoomResult } from "../native-room-result-review";
+import { reviewNativeHostedRoomResults, shareNativeHostedRoomResult,
+  presentNativeHostedRoomCommandReport } from "../native-room-result-review";
 import { nativeResultDisclosureReceipt } from "./native-result-disclosure-receipt-fixture";
 import { nativeHostedDispatchDigest } from "../../local-supervisor/room-mission-steering";
 import { hostedResultRecord } from "../../local-supervisor/__tests__/native-hosted-room-result-fixture";
+import { createRoomMissionResult } from "../../local-supervisor/room-mission-result";
 
 const fixture = () => {
   const record = hostedResultRecord(), envelope = record.envelope, hosted = envelope.hosted!;
@@ -19,6 +21,14 @@ const fixture = () => {
       connectionRef: hosted.connection_ref, roomId: envelope.roomId, deviceRef: hosted.device_ref, task } };
   const identity = { authority: hosted.authority, connectionRef: hosted.connection_ref };
   const connection = { identityFor: vi.fn(() => identity), listOwnerNodeHandoffs: vi.fn(async () => []),
+    readSharedReport: vi.fn(async (_account: unknown, body: { room_id: string;
+      disclosure_ref: string; result_sha256: string }) => ({
+      room: { room_id: body.room_id },
+      report: { disclosure_ref: body.disclosure_ref,
+        result_sha256: body.result_sha256,
+        task_status: record.request.status },
+      result_text: record.request.resultText,
+    })),
     discloseOwnerNodeResult: vi.fn(async (...args: Parameters<typeof nativeResultDisclosureReceipt>) => {
       await args[6]?.(); return nativeResultDisclosureReceipt(...args);
     }) };
@@ -46,6 +56,24 @@ it("lists only current result metadata and opens the exact selected private repo
     private_owner_review: true, content_role: "untrusted_external_task_observation", room_publication_attempted: false });
   expect(JSON.stringify(preview)).not.toMatch(/task:private|session:private|connection:private|observation:private/);
   expect(f.connection.listOwnerNodeHandoffs).toHaveBeenCalledTimes(2);
+});
+
+it("labels a broker-reconciled report in the owner's private preview", async () => {
+  const f = fixture();
+  const verified = createRoomMissionResult({
+    ownerProfileId: f.record.ownerProfileId, envelope: f.record.envelope,
+    request: f.record.request,
+    origin: "broker_reconciled_command_report",
+    now: new Date(f.record.createdAt),
+  });
+  f.access.readCurrentNativeHostedRoomResultEvidence.mockResolvedValue(verified);
+  const preview = await reviewNativeHostedRoomResults({ ...f.input,
+    request: f.reviewRequest }, true, f.dependencies);
+  expect(preview.result).toMatchObject({
+    origin: "broker_reconciled_command_report" });
+  expect(preview).toMatchObject({ private_owner_review: true,
+    room_publication_attempted: false,
+    content_role: "untrusted_external_task_observation" });
 });
 
 it.each(["room_id", "selection_ref", "selection_revision", "result_ref", "result_sha256", "steering_event_ref"])("rejects a review with mismatched %s", async field => {
@@ -123,6 +151,69 @@ it("shares only the current exact native report through the private connection a
     room_presentation_confirmed: false, raw_content_included: false, terminal_eligible: false });
   expect(JSON.stringify(receipt)).not.toContain(f.record.request.resultText);
   expect(f.access.readCurrentNativeHostedRoomResultEvidence).toHaveBeenCalledTimes(3);
+});
+
+it("presents only a previously disclosed broker report for the exact reviewed world", async () => {
+  const f = fixture();
+  f.record.envelope.minecraftWorld = {
+    hostedSourceBindingId: "room_source_binding:hosted",
+    localEnvironmentBindingId: "environment:local",
+    worldId: "minecraft:world:one", commandAuthorityGranted: false,
+  };
+  const verified = createRoomMissionResult({
+    ownerProfileId: f.record.ownerProfileId, envelope: f.record.envelope,
+    request: f.record.request, origin: "broker_reconciled_command_report",
+    now: new Date(f.record.createdAt),
+  });
+  f.access.readCurrentNativeHostedRoomResultEvidence.mockResolvedValue(verified);
+  const queueGptLive = vi.fn(async (input: { revalidate: () => Promise<void> }) => {
+    await input.revalidate(); return "provider_acknowledged" as const;
+  });
+  const disclosureRef = `room_task_disclosure:${"a".repeat(32)}`;
+  const receipt = await presentNativeHostedRoomCommandReport({ ...f.input,
+    request: { ...f.reviewRequest, disclosure_ref: disclosureRef,
+      send_to_gpt_live: true } }, { ...f.dependencies,
+    queueGptLive: queueGptLive as never });
+  expect(queueGptLive).toHaveBeenCalledWith(expect.objectContaining({
+    account: f.input.account, roomId: f.record.envelope.roomId,
+    worldId: "minecraft:world:one",
+    hostedSourceBindingId: "room_source_binding:hosted",
+    disclosureRef, resultText: f.record.request.resultText,
+  }));
+  expect(f.connection.readSharedReport).toHaveBeenCalledTimes(2);
+  expect(receipt).toMatchObject({ delivery_status: "provider_acknowledged",
+    provider_item_acknowledged: true, model_response_requested: false,
+    speech_requested: false, raw_content_included: false });
+  expect(JSON.stringify(receipt)).not.toContain(f.record.request.resultText);
+});
+
+it("denies provider presentation for task-authored text or an unshared result", async () => {
+  const f = fixture();
+  const queueGptLive = vi.fn();
+  const request = { ...f.reviewRequest,
+    disclosure_ref: `room_task_disclosure:${"a".repeat(32)}`,
+    send_to_gpt_live: true };
+  await expect(presentNativeHostedRoomCommandReport({ ...f.input,
+    request }, { ...f.dependencies, queueGptLive: queueGptLive as never }))
+    .rejects.toThrow();
+  expect(f.connection.readSharedReport).not.toHaveBeenCalled();
+  expect(queueGptLive).not.toHaveBeenCalled();
+  f.record.envelope.minecraftWorld = {
+    hostedSourceBindingId: "room_source_binding:hosted",
+    localEnvironmentBindingId: "environment:local",
+    worldId: "minecraft:world:one", commandAuthorityGranted: false,
+  };
+  const verified = createRoomMissionResult({
+    ownerProfileId: f.record.ownerProfileId, envelope: f.record.envelope,
+    request: f.record.request, origin: "broker_reconciled_command_report",
+    now: new Date(f.record.createdAt),
+  });
+  f.access.readCurrentNativeHostedRoomResultEvidence.mockResolvedValue(verified);
+  f.connection.readSharedReport.mockRejectedValueOnce(new Error("not_shared"));
+  await expect(presentNativeHostedRoomCommandReport({ ...f.input,
+    request }, { ...f.dependencies, queueGptLive: queueGptLive as never }))
+    .rejects.toThrow("not_shared");
+  expect(queueGptLive).not.toHaveBeenCalled();
 });
 
 it.each(["approval", "text", "hash", "result", "selection", "account", "source"])("denies sharing on %s mismatch before sending", async kind => {

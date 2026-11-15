@@ -58,10 +58,9 @@ describe('NOAA daily regions through developer MCP',()=>{
     expect(current).not.toHaveBeenCalled();
   });
 
-  it.each(['public','attenuated','device'])('omits the tool on %s surfaces',async mode=>{
+  it.each(['attenuated','device'])('omits the tool on %s surfaces',async mode=>{
     const actor=principal();
-    if(mode==='public')actor.accountType='user';
-    if(mode==='public'||mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+    if(mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
     const current=vi.fn(async()=>RECEIPT);
     await withMcp(actor,current,async client=>{
       expect((await client.listTools()).tools.some(item=>item.name===TOOL)).toBe(false);

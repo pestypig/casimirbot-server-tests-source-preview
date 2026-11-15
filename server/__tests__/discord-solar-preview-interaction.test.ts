@@ -104,4 +104,27 @@ describe("signed Discord solar preview interaction", () => {
       attachment: { filename: "solar.jpg", size_bytes: 4 },
     });
   });
+
+  it("withholds the fetched frame when the commander link changes before delivery", async () => {
+    const session = createDiscordVoiceSession({ guild_id: "guild-1", voice_channel_id: "channel-1" });
+    const code = createDiscordLinkCode({ session_id: session.session!.session_id, discord_user_id: "discord-user-1" });
+    completeDiscordProfileLink({ code: code.code!.code, profile_id: "profile-1" });
+    let finishPreview!: (value: Awaited<ReturnType<typeof runDiscordSolarPreview>>) => void;
+    vi.mocked(runDiscordSolarPreview).mockImplementation(() => new Promise(resolve => { finishPreview = resolve; }));
+    const signed = signedInteraction(privateKey);
+    const reply = await request(app()).post("/api/discord/interactions")
+      .set("X-Signature-Ed25519", signed.signature)
+      .set("X-Signature-Timestamp", signed.timestamp)
+      .set("Content-Type", "application/json").send(signed.body).expect(200);
+    expect(reply.body).toEqual({ type: 5, data: { flags: 64 } });
+    await vi.waitFor(() => expect(runDiscordSolarPreview).toHaveBeenCalledOnce());
+    resetDiscordSessionStore();
+    finishPreview({ ok: true, content: "Star Watcher live preview", sha256: "a".repeat(64),
+      file: { filename: "solar.jpg", mimeType: "image/jpeg", bytes: Buffer.from([0xff, 0xd8]) } });
+    await vi.waitFor(() => expect(listDiscordFollowupRecords()).toHaveLength(1));
+    expect(listDiscordFollowupRecords()[0]).toMatchObject({
+      payload: { flags: 64, content: expect.stringContaining("profile link changed") },
+    });
+    expect(listDiscordFollowupRecords()[0]).not.toHaveProperty("attachment");
+  });
 });

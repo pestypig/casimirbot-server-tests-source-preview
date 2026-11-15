@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildHelixEnvironmentTemporalPlan,
   type HelixEnvironmentTemporalPlan,
+  type HelixEnvironmentThreeClock,
   type HelixEnvironmentTimeIdentity,
 } from "@shared/helix-environment-time";
 import {
@@ -23,12 +24,14 @@ const identity = (patch: Partial<HelixEnvironmentTimeIdentity> = {}) => ({
   ...patch,
 });
 
-const clocks = (sequence: number, elapsed_ms: number) => ({
+type EnvironmentClockFixture = Pick<HelixEnvironmentThreeClock["environment"],
+  "kind" | "resolution_unit" | "nominal_units_per_second">;
+const clocks = (sequence: number, elapsed_ms: number,
+  environment: EnvironmentClockFixture = { kind: "tick",
+    resolution_unit: "test_tick", nominal_units_per_second: 20 }) => ({
   environment: {
-    kind: "tick" as const,
+    ...environment,
     sequence,
-    resolution_unit: "test_tick",
-    nominal_units_per_second: 20,
   },
   monotonic: { origin_id: "process:test:1", elapsed_ms },
   audit_at: "2026-09-03T12:00:00.000Z",
@@ -42,16 +45,30 @@ const plan = (input: {
   node_namespace?: string;
   clock_sequence?: number;
   clock_elapsed_ms?: number;
+  environment_clock?: EnvironmentClockFixture;
+  adapter_id?: string;
+  lane_id?: string;
+  resource_key?: string;
+  effect_key?: string;
+  action_capability_id?: string;
+  action_arguments?: Record<string, unknown>;
+  completion_fact_key?: string;
+  checkpoint_evidence_kinds?: string[];
+  checkpoint_condition_id?: string;
 } = {}) =>
   buildHelixEnvironmentTemporalPlan((() => {
     const node = (id: string) => `${input.node_namespace ?? "node"}:${id}`;
+    const lane = input.lane_id ?? "lane:motion";
+    const resource = input.resource_key ?? "resource:motion";
+    const effect = input.effect_key ?? "effect:motion";
     return {
     plan_id: input.plan_id ?? "temporal_plan:test:1",
     previous_plan_id: input.previous?.plan_id ?? null,
     previous_plan_hash: input.previous?.plan_hash ?? null,
     identity: input.identity ?? identity(),
-    clocks: clocks(input.clock_sequence ?? 10, input.clock_elapsed_ms ?? 100),
-    adapter_id: "adapter:test",
+    clocks: clocks(input.clock_sequence ?? 10, input.clock_elapsed_ms ?? 100,
+      input.environment_clock),
+    adapter_id: input.adapter_id ?? "adapter:test",
     adapter_version: "1",
     compiler_version: "compiler:test:1",
     resident_executor_version: "executor:test:1",
@@ -66,21 +83,21 @@ const plan = (input: {
     },
     lanes: [
       {
-        lane_id: "lane:motion",
+        lane_id: lane,
         priority: 10,
-        resource_keys: ["resource:motion"],
+        resource_keys: [resource],
       },
     ],
-    effect_ceiling: { "effect:motion": 1 },
+    effect_ceiling: { [effect]: 1 },
     nodes: [
       {
         kind: "action",
         node_id: node("action"),
-        lane_id: "lane:motion",
-        capability_id: "capability:move",
+        lane_id: lane,
+        capability_id: input.action_capability_id ?? "capability:move",
         capability_version: "1",
-        arguments: { direction: input.direction ?? "forward" },
-        required_resources: ["resource:motion"],
+        arguments: input.action_arguments ?? { direction: input.direction ?? "forward" },
+        required_resources: [resource],
         timing: {
           earliest_start_unit: 0,
           latest_start_unit: 5,
@@ -88,10 +105,11 @@ const plan = (input: {
         },
         preconditions: [],
         completion_conditions: [
-          { kind: "boolean_equals", fact_key: "motion.complete", expected: true },
+          { kind: "boolean_equals", fact_key: input.completion_fact_key ??
+            "motion.complete", expected: true },
         ],
         abort_guards: [],
-        effect_budget: { "effect:motion": 1 },
+        effect_budget: { [effect]: 1 },
         on_success_node_id: node("checkpoint"),
         on_failure_node_id: node("failed"),
         on_timeout_node_id: node("failed"),
@@ -100,10 +118,10 @@ const plan = (input: {
         kind: "checkpoint",
         node_id: node("checkpoint"),
         checkpoint_id: "checkpoint:test:1",
-        required_evidence_kinds: ["actor_pose"],
+        required_evidence_kinds: input.checkpoint_evidence_kinds ?? ["actor_pose"],
         condition: {
           kind: "adapter_condition",
-          condition_id: "test.motion_complete",
+          condition_id: input.checkpoint_condition_id ?? "test.motion_complete",
           arguments: { expected: true },
         },
         wait_up_to_units: 5,
@@ -137,6 +155,49 @@ const expectCode = (fn: () => unknown, code: string) => {
 };
 
 describe("EnvironmentTimePlanLedger", () => {
+  it("runs the shared lifecycle with frame cadence and non-voxel coverage", () => {
+    const clipIdentity = identity({ environment_id: "environment:video",
+      source_id: "source:clip", subject_id: "subject:timeline",
+      producer_epoch: "epoch:clip:1", authority_id: "authority:editor:1",
+      goal_id: "goal:crop:1" });
+    const frameClock = { kind: "frame" as const,
+      resolution_unit: "video_frame", nominal_units_per_second: 30 };
+    const clip = plan({ plan_id: "temporal_plan:clip:1",
+      identity: clipIdentity, environment_clock: frameClock,
+      clock_sequence: 900, adapter_id: "adapter:video",
+      lane_id: "lane:timeline", resource_key: "resource:timeline",
+      effect_key: "effect:crop", action_capability_id: "capability:crop",
+      action_arguments: { horizontal_px: 720, vertical_px: 1_280,
+        coverage: { kind: "time_interval", start_frame: 900, end_frame: 930 } },
+      completion_fact_key: "timeline.crop_complete",
+      checkpoint_evidence_kinds: ["frame_hash", "time_interval_coverage"],
+      checkpoint_condition_id: "video.crop_complete" });
+    const ledger = new EnvironmentTimePlanLedger();
+    ledger.admit({ plan: clip, current_identity: clipIdentity,
+      monotonic_elapsed_ms: 100 });
+    expectCode(() => ledger.start({ plan_id: clip.plan_id,
+      clocks: clocks(901, 125) }), "temporal_plan_clock_domain_mismatch");
+    ledger.start({ plan_id: clip.plan_id,
+      clocks: clocks(901, 125, frameClock) });
+    ledger.noteRunwayLow({ plan_id: clip.plan_id,
+      clocks: clocks(920, 750, frameClock), remaining_units: 10 });
+    ledger.checkpoint({ plan_id: clip.plan_id,
+      clocks: clocks(930, 1_000, frameClock),
+      checkpoint_id: "checkpoint:test:1", observation_revision: 2,
+      affordance_revision: 2,
+      evidence_refs: ["evidence:clip:frame_hash:930"] });
+    ledger.settle({ plan_id: clip.plan_id,
+      clocks: clocks(931, 1_025, frameClock), outcome: "succeeded",
+      performed_effects: { "effect:crop": 1 },
+      evidence_refs: ["evidence:clip:coverage:900-930"] });
+    const stored = ledger.get(clip.plan_id);
+    expect(stored.plan.clocks.environment).toMatchObject(frameClock);
+    expect(stored.plan.nodes.find(node => node.kind === "action"))
+      .toMatchObject({ arguments: { horizontal_px: 720, vertical_px: 1_280,
+        coverage: { kind: "time_interval", start_frame: 900, end_frame: 930 } } });
+    expect(stored.projection.state).toBe("settled");
+  });
+
   it.each(["canceling", "stabilizing", "settled", "running", "succeeded"] as const)(
     "checks the predecessor state before starting an admitted extension (%s)",
     (state) => {

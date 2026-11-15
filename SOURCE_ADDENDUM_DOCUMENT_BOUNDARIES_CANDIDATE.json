@@ -1,0 +1,41 @@
+{
+  "schema": "casimirbot.document_boundaries_candidate.v1",
+  "observed_at": "2026-11-15T02:35:41.884243+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_identity": "Reviewed dirty-source bytes; not a frozen commit.",
+  "files": [
+    {
+      "path": "server/__tests__/stage-play-prompted-micro-reasoners.test.ts",
+      "canonical_sha256": "d8f285fc462a42a491bf1e1313a333cc6f7050150cc00bcd75d39d01248fc548",
+      "export_sha256": "554694877351ca139558b5cf929278e2ed699a9aa65c95352098303487cc6ac1",
+      "previous_export_sha256": "05188d3bf9a5267c0d06ab5f73f8bda4c49646b33d96de1ca01642034d68653c",
+      "transformation": "CRLF to LF only",
+      "bytes": 15997
+    },
+    {
+      "path": "server/services/helix-ask/__tests__/scholarly-full-text-source-normalization.test.ts",
+      "canonical_sha256": "0c1cc4ccbea5c25a7ce9d47165a51fbfff7fb7f53e87c76c866b335e8c985c7c",
+      "export_sha256": "9ec60725689c09210e8b4b499bfba9b645cb38d8b463a4bfad7f023d7829844f",
+      "previous_export_sha256": "1bc4b19c1077238be1b7c956a07a056f3d3f99aa528927ca91ea5e24fb82aca2",
+      "transformation": "CRLF to LF only",
+      "bytes": 10428
+    }
+  ],
+  "scope": "Cover document-only projection targets and configured CORE response parsing with synthetic executors and mocked HTTP responses.",
+  "qualification": {
+    "local_tests": 19,
+    "regression_reproduced": 8,
+    "remaining_dependency_diagnostics": 41,
+    "installed": false
+  },
+  "rights_review": "Bounded changes to two previously selected first-party test files. New fixture content is synthetic, with a dummy token and example.org URLs; no real account IDs, credentials or actual paper bytes. Existing published test fixtures remain unchanged. No additional packages or provider calls.",
+  "dependencies": "These tests still import private implementation modules absent from the server preview. Both production changes remain held for whole-file first-publication review. Tests execute in the canonical workspace; this preview is not standalone.",
+  "limits": [
+    "A document target remains a document target; no action or terminal-answer authority is added.",
+    "Wider typecheck, installed qualification and source freeze remain open.",
+    "The processed-mail implementation and scholarly fetch implementation remain held for whole-file first-publication exposure and dependency review."
+  ],
+  "published": false,
+  "source_frozen": false
+}

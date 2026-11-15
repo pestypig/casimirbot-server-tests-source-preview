@@ -87,6 +87,12 @@ describe("environment event stream and digest reducer", () => {
           },
           object_state: {
             hazards: [{ hazard_type: "lava", severity: "warning" }],
+            nearby_entities: [
+              { entity_type: "minecraft:creeper", entity_label: "Creeper",
+                distance_blocks: 3 },
+              { entity_type: "minecraft:player", entity_label: "UnreleasedFriend",
+                distance_blocks: 4 },
+            ],
           },
           focus: { target_kind: "empty" },
         },
@@ -96,7 +102,8 @@ describe("environment event stream and digest reducer", () => {
     expect(resolveWorldAuthoritySubjectNativeId(worldEvent)).toBe(
       "e6b8e983-b138-3202-9413-336c164cfec8",
     );
-    expect(normalizeWorldAuthorityEventAttributes(worldEvent)).toMatchObject({
+    const attributes = normalizeWorldAuthorityEventAttributes(worldEvent);
+    expect(attributes).toMatchObject({
       actor: {
         label: "TestPlayer",
         health: 20,
@@ -109,9 +116,28 @@ describe("environment event stream and digest reducer", () => {
       hazards: {
         observed: [{ hazard_type: "lava", severity: "warning" }],
       },
+      observed_objects: { nearby_entities: [{ object_type: "minecraft:creeper",
+        distance: 3 }] },
       focus: { target_kind: "empty" },
       snapshot_refs: ["snapshot:test-1"],
     });
+    expect((attributes.actor as Record<string, unknown>).observation_ref)
+      .toMatch(/^observed_actor:[0-9a-f]{24}$/u);
+    expect(JSON.stringify(attributes)).not.toContain(
+      "e6b8e983-b138-3202-9413-336c164cfec8");
+    expect(JSON.stringify(attributes)).not.toContain("UnreleasedFriend");
+    expect(JSON.stringify(attributes)).not.toContain("minecraft:player");
+    const otherRoom = normalizeWorldAuthorityEventAttributes({
+      ...worldEvent, room_id: "shared_realtime_room:other",
+    });
+    expect((otherRoom.actor as Record<string, unknown>).observation_ref)
+      .not.toBe((attributes.actor as Record<string, unknown>).observation_ref);
+    const forged = normalizeWorldAuthorityEventAttributes({ ...worldEvent,
+      meta: { snapshot: { stable_actor_id: "not-a-uuid",
+        actor_state: { observation_ref: `observed_actor:${"f".repeat(24)}` } } },
+    });
+    expect((forged.actor as Record<string, unknown>).observation_ref)
+      .toBeUndefined();
   });
 
   it("folds measured player and workflow facts while retaining every raw event reference", () => {

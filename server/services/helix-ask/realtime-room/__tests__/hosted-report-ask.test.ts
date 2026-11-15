@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, expect, it, vi } from "vitest";
-import { buildHelixAccountCapabilityPolicy } from "@shared/helix-account-session";
+import { buildHelixAccountCapabilityPolicy, buildHelixSharedRealtimeRoomsExperimentPolicy } from "@shared/helix-account-session";
 import { disclosureFixture } from "../../../shared-live-room-control/__tests__/owner-result-disclosure-fixture";
 import { SharedRoomReportReader } from "../../../shared-live-room-control/shared-room-report-reader";
 import { createRoomResultAskMiddleware, readRoomResultAskAdmission, authorizeRoomResultTerminal,
@@ -74,6 +74,42 @@ it("admits the exact hosted disclosure through its real storage reader without a
   expect(f.localRead).not.toHaveBeenCalled(); expect(f.localInspect).not.toHaveBeenCalled();
   expect((await request(f.app).post("/api/agi/ask/turn").send(f.body)).body.turn_id).toBe(response.body.turn_id);
   expect((await request(f.app).post("/api/agi/ask/turn").send({ ...f.body, question: "What is still uncertain?" })).body.turn_id).not.toBe(response.body.turn_id);
+});
+
+it("lists approved report metadata for an opted-in ordinary room owner", async () => {
+  const f = await fixture();
+  f.status.account_policy = buildHelixSharedRealtimeRoomsExperimentPolicy("user");
+  const response = await request(f.app).get(`/api/account/session/rooms/${f.roomId}/approved-reports`).expect(200);
+  expect(response.body.reports[0]).toMatchObject({ disclosure_ref: f.selection.disclosure_ref });
+  expect(JSON.stringify(response.body)).not.toContain(f.report.result_text);
+});
+
+it("admits an opted-in ordinary owner's exact report without calling a provider", async () => {
+  const f = await fixture();
+  f.status.account_policy = buildHelixSharedRealtimeRoomsExperimentPolicy("user");
+  const response = await request(f.app).post("/api/agi/ask/turn").send(f.body).expect(200);
+  expect(response.body).toMatchObject({ admitted: true });
+  expect(f.admission().accountContext.account_policy.account_type).toBe("user");
+  const observed = await executeRoomMissionResultRead({ args: {},
+    turnId: f.admission().turnId, accountContext: f.admission().accountContext });
+  expect(observed).toMatchObject({ ok: true, observation: {
+    result_ref: f.selection.disclosure_ref,
+    result_sha256: f.report.result_sha256,
+    assistant_answer: false, terminal_eligible: false,
+  } });
+  expect(f.inspectForSession).toHaveBeenCalled();
+  expect(JSON.stringify(response.body)).not.toContain(f.report.result_text);
+});
+
+it("blocks an ordinary owner's previously selected report after room opt-out", async () => {
+  const f = await fixture();
+  f.status.account_policy = buildHelixSharedRealtimeRoomsExperimentPolicy("user");
+  await request(f.app).post("/api/agi/ask/turn").send(f.body).expect(200);
+  const admitted = f.admission();
+  f.status.account_policy = buildHelixAccountCapabilityPolicy("user");
+  await expect(executeRoomMissionResultRead({ args: {},
+    turnId: admitted.turnId, accountContext: admitted.accountContext }))
+    .resolves.toMatchObject({ ok: false, error: "room_result_source_not_admitted" });
 });
 
 it.each(["signed-out", "guest", "policy", "unlinked", "foreign-member", "query", "body", "session-change"])("denies %s catalog discovery before projecting metadata", async kind => {

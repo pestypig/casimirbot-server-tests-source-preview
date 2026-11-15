@@ -115,12 +115,13 @@ const event = (input: {
   attributes?: Record<string, unknown>;
   subject?: string | null;
   epoch?: string;
+  producerPlane?: "world_authority" | "player_embodiment";
 }): HelixEnvironmentEvent => ({
   schema: HELIX_ENVIRONMENT_EVENT_SCHEMA,
   event_id: `environment_event:g4-${input.sequence}-${input.eventType ?? "snapshot"}`,
   sequence: input.sequence,
   event_type: input.eventType ?? "environment_state_snapshot",
-  producer_plane: "player_embodiment",
+  producer_plane: input.producerPlane ?? "player_embodiment",
   domain: "minecraft",
   domain_adapter: "minecraft.fabric_client.v1",
   room_id: roomId,
@@ -184,6 +185,94 @@ afterEach(() => {
 });
 
 describe("Minecraft situation-digest semantic wake bridge", () => {
+  it("blocks a bound player's world event from entering room reasoning mail without a player release", () => {
+    const value = digest({
+      sequence: 20,
+      producerPlane: "world_authority",
+      attributes: {
+        actor: { observation_ref: "observed_actor:test", health: 7, position: { x: 1, y: 64, z: 2 } },
+        inventory: { carried_items: ["private_sword"] },
+      },
+    });
+    expect(bridge(value)).toMatchObject({
+      status: "blocked",
+      reason: "environment_wake_player_release_required",
+      wake_expected: false,
+    });
+    expect(listStagePlayLiveSourceMailItems()).toHaveLength(0);
+  });
+
+  it("projects only allowlisted server facts into room reasoning mail", () => {
+    const server = (sequence: number, activePlayerCount: number) => digest({
+      sequence,
+      producerPlane: "world_authority",
+      subject: null,
+      attributes: {
+        actor: {
+          observation_ref: "minecraft:server",
+          active_player_count: activePlayerCount,
+          day_time_tick: 6_000,
+          weather: "clear",
+          health: 1,
+          position: { x: 999, y: 64, z: 999 },
+        },
+        inventory: { carried_items: ["private_sword"] },
+        focus: { player_name: "private_player" },
+      },
+    });
+    expect(bridge(server(21, 1))).toMatchObject({ status: "suppressed", reason: "routine_baseline_recorded" });
+    expect(bridge(server(22, 2))).toMatchObject({ status: "enqueued", reason: "semantic_change_enqueued" });
+    const [mail] = listStagePlayLiveSourceMailItems({ sourceKind: "minecraft_world_event" });
+    expect(mail).toBeDefined();
+    expect(JSON.parse(mail.summary.text)).toMatchObject({
+      semantic_state: { server_state: { active_player_count: 2, day_time_tick: 6_000, weather: "clear" } },
+      changed_fields: ["server_state"],
+    });
+    expect(mail.summary.text).not.toMatch(/private_sword|private_player|health|position|999/);
+    expect(mail.environmentIdentity?.selectedPlayerNativeId).toBeNull();
+  });
+
+  it("coalesces clock-only server snapshots but wakes for a weather change", () => {
+    const server = (sequence: number, dayTime: number, weather: "clear" | "rain") => digest({
+      sequence,
+      producerPlane: "world_authority",
+      subject: null,
+      attributes: {
+        actor: {
+          observation_ref: "minecraft:server",
+          active_player_count: 1,
+          day_time_tick: dayTime,
+          weather,
+        },
+      },
+    });
+    expect(bridge(server(24, 6_000, "clear"))).toMatchObject({
+      status: "suppressed", reason: "routine_baseline_recorded",
+    });
+    expect(bridge(server(25, 6_020, "clear"))).toMatchObject({
+      status: "suppressed", reason: "equivalent_semantic_state_coalesced", wake_expected: false,
+    });
+    expect(listStagePlayLiveSourceMailWakeRequests()).toHaveLength(0);
+    expect(bridge(server(26, 6_040, "rain"))).toMatchObject({
+      status: "enqueued", reason: "semantic_change_enqueued", wake_expected: true,
+    });
+    const [mail] = listStagePlayLiveSourceMailItems({ sourceKind: "minecraft_world_event" });
+    expect(JSON.parse(mail.summary.text)).toMatchObject({
+      semantic_state: { server_state: { day_time_tick: 6_040, weather: "rain" } },
+    });
+    expect(listStagePlayLiveSourceMailWakeRequests()).toHaveLength(1);
+  });
+
+  it("rejects a server marker that also claims a player subject", () => {
+    const value = digest({
+      sequence: 23,
+      producerPlane: "world_authority",
+      attributes: { actor: { observation_ref: "minecraft:server", active_player_count: 1, day_time_tick: 0, weather: "clear" } },
+    });
+    expect(bridge(value)).toMatchObject({ status: "blocked", reason: "environment_wake_player_release_required" });
+    expect(listStagePlayLiveSourceMailItems()).toHaveLength(0);
+  });
+
   it("records a healthy routine baseline and coalesces position-only changes", () => {
     const baseline = bridge(digest({
       sequence: 1,

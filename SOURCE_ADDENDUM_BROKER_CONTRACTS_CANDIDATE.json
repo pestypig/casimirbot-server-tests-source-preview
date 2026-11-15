@@ -1,0 +1,30 @@
+{
+  "schema": "casimirbot.broker_contracts_candidate.v1",
+  "observed_at": "2026-11-15T04:03:01.327101+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "source_frozen": false,
+  "published": false,
+  "files": [
+    {
+      "path": "server/__tests__/desktop-mcp-tunnel-transition-broker.test.ts",
+      "canonical_sha256": "4583c211ca9baf0482aa916d19c4308b1898917e88d7c51146bcac6d25da02e4",
+      "export_sha256": "1c911eb5c9d36617cb9b4cf086af5889e8206e8c6219b6aec24fcfb1363dc7b9",
+      "previous_export_sha256": "bc7bb748a86e1cf5cbe05b77ee580c3f32c791a4ca1c6f6a4b2202fe57639306",
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "scope": "Reviewed existing broker presentation test gap: active owner/profile/installation checks, exact Discord session projection, bounded presentation routing, and ordinary Noise Gen panel access with owner-only trust-target protection.",
+  "rights_review": "Entire 307-line diff from the existing 167-line preview to the 446-line candidate reviewed. First-party test code only; profile/device/token/session/Discord values are synthetic constants. Tests use loopback brokers and mock callbacks, not real accounts or owner grants.",
+  "dependencies": "Imports refer to the canonical desktop broker, device identity and local broker client. Those implementation boundaries remain separate; this source preview is not a runnable platform.",
+  "qualification": {
+    "companion_config_roots": 81,
+    "companion_typecheck": "pass",
+    "installed": false
+  },
+  "limits": [
+    "The eleven other files in this source slice remain outside these existing preview inventories, pending whole-file publication review.",
+    "The passed Companion compiler check does not prove the complete MCP server or full repository compiles.",
+    "No installed package, live consent, model funding or public publication was changed."
+  ]
+}

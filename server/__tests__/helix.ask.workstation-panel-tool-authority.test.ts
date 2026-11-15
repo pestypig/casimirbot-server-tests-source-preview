@@ -7,6 +7,10 @@ import {
 } from "../services/helix-ask/workstation-panel-tool-authority";
 
 describe("workstation panel tool authority registry", () => {
+  it("keeps physics glyph controls as local state receipts rather than numeric or answer authority", () => {
+    expect(getWorkstationPanelToolAuthority("physics-glyphs", "command")).toMatchObject({ role: "state_mutation", authority: "mutation_receipt" });
+    expect(getWorkstationPanelToolAuthority("physics-glyphs", "inspect")).toMatchObject({ role: "panel_state", authority: "ui_state" });
+  });
   it("classifies exact theory reflection actions as evidence-only context", () => {
     const entry = getWorkstationPanelToolAuthority("theory-badge-graph", "reflect_discussion_context");
 

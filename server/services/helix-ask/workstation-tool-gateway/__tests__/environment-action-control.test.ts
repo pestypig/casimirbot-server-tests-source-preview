@@ -250,6 +250,34 @@ describe("Minecraft player workflow-control workstation gateway", () => {
     expect(requestControl).not.toHaveBeenCalled();
   });
 
+  it.each([null, { authority: { status: "suspended" } }])(
+    "fails closed when emergency stop returns no control request (%j)",
+    async (stopResult) => {
+      const requestControl = vi.fn(deps().requestControl!);
+      const awaitObservation = vi.fn(deps().awaitObservation!);
+      const result = await executeEnvironmentActionControlGatewayCapability({
+        capabilityId: EMERGENCY_STOP_CAPABILITY,
+        turnId: "ask:player-control:missing-emergency-request",
+        arguments: { workflow_ref: WORKFLOW_ID },
+        accountContext: accountContext(),
+        conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+        dependencies: deps({
+          emergencyStop: vi.fn(async () => stopResult as never),
+          requestControl,
+          awaitObservation,
+        }),
+      });
+      expect(requestControl).not.toHaveBeenCalled();
+      expect(awaitObservation).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        ok: false,
+        status: "failed",
+        error: "action_control_invalid",
+        observation: { answer_authority: false, terminal_eligible: false },
+      });
+    },
+  );
+
   it("accepts an idempotent emergency stop when authority is suspended and no workflow remains", async () => {
     const result = await executeEnvironmentActionControlGatewayCapability({
       capabilityId: EMERGENCY_STOP_CAPABILITY,

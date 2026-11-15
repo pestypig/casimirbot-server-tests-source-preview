@@ -13,14 +13,14 @@ describe("download-first public site route boundary", () => {
     expect(publicClientBuildDirectory({ ...siteOnly, CASIMIR_PUBLIC_SITE_ONLY: "0" })).toBe("public");
     expect(publicClientBuildDirectory({ ...siteOnly, CASIMIR_DESKTOP_HOST: "1" })).toBe("public");
   });
-  it("keeps public identity and release pages available", () => {
-    for (const path of ["/", "/account", "/download", "/sign-in", "/account/reset-password"]) {
+  it("keeps identity, release, and minimal room-presence pages available", () => {
+    for (const path of ["/", "/account", "/account/connect", "/account/device-register", "/account/p1-approve", "/download", "/getting-started", "/sign-in", "/account/reset-password", "/desktop"]) {
       expect(shouldRedirectPublicSitePage(path, siteOnly)).toBe(false);
     }
   });
 
   it("redirects browser workstation routes only when the production switch is on", () => {
-    for (const path of ["/open", "/desktop", "/mobile", "/start", "/agent-access"]) {
+    for (const path of ["/open", "/mobile", "/start", "/agent-access"]) {
       expect(shouldRedirectPublicSitePage(path, siteOnly)).toBe(true);
       expect(shouldRedirectPublicSitePage(path, { ...siteOnly, CASIMIR_PUBLIC_SITE_ONLY: "0" })).toBe(false);
       expect(shouldRedirectPublicSitePage(path, { ...siteOnly, CASIMIR_DESKTOP_HOST: "1" })).toBe(false);

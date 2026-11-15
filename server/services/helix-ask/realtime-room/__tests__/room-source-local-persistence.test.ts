@@ -7,6 +7,7 @@ import { SharedLiveRoomBindingStore } from
   "../../../shared-live-room-control/binding-store";
 import {
   createSharedRealtimeRoomSourceBindingWithoutCredential,
+  listSharedRealtimeRoomSourceBindings,
   persistSharedRealtimeRoomSourceCredentialForTrustedClaim,
   revokeSharedRealtimeRoomSourceBinding,
 } from "../source-link-store";
@@ -57,6 +58,12 @@ describe("room source local database persistence", () => {
         roomId: "shared_realtime_room:persistence",
         ownerProfileId: "profile:persistence-owner",
       });
+      const awaitingClaim = await listSharedRealtimeRoomSourceBindings({
+        roomId: "shared_realtime_room:persistence",
+        ownerProfileId: "profile:persistence-owner",
+      });
+      expect(awaitingClaim.find(row => row.binding_id ===
+        createdBinding.binding_id)?.status).toBe("pending_credential_claim");
       const createDelivery =
         await bindingStore.createCredentialDeliveryHandle({
           bindingId: createdBinding.binding_id,

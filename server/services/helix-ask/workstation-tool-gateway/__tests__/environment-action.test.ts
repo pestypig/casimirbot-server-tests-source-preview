@@ -123,6 +123,32 @@ const deps = (
 });
 
 describe("Minecraft player-action workstation gateway", () => {
+  it("does not turn a personal MCP grant into a room account session", async () => {
+    const enqueueAction = vi.fn();
+    const result = await executeEnvironmentActionGatewayCapability({
+      capabilityId: CAPABILITY_ID,
+      turnId: "mcp:personal-player-action",
+      toolCallId: "mcp_tool_call:personal-player-action",
+      providerExecutionId: "mcp_execution:personal-player-action",
+      accountContext: {
+        session_id: null,
+        profile_id: PROFILE_ID,
+        trusted_account_session: false,
+        account_session: null,
+        account_policy: buildHelixAccountCapabilityPolicy("user"),
+      },
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: deps({ enqueueAction }),
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      status: "blocked",
+      error: "permission_revoked",
+    });
+    expect(enqueueAction).not.toHaveBeenCalled();
+  });
+
   it("treats manual cancellation as a same-turn human intervention boundary", () => {
     expect(environmentActionFailureRepairAction("request_canceled")).toBe("ask_user");
     expect(

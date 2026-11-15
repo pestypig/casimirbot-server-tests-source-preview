@@ -43,7 +43,16 @@ const observedResult = (
       observation_ref: `observation:${callId}`,
       produced_artifact_refs: [`artifact:${callId}`],
     },
-    observation,
+    observation: {
+      environment_binding_ref: "environment_binding:test-world",
+      observed_at: capability === "com.casimirbot.minecraft.command"
+        ? "2026-10-27T12:00:00.000Z"
+        : "2026-10-27T12:00:00.200Z",
+      freshness_age_ms: 100,
+      provenance_valid: true,
+      eligible_for_current_turn_reentry: true,
+      ...observation,
+    },
   }) as any;
 
 describe("Minecraft agency sequencing", () => {
@@ -1350,6 +1359,15 @@ describe("Minecraft agency sequencing", () => {
         {
           result: {
             target_geometry_verification: {
+              from: { x: 1, y: 64, z: 1 },
+              to: { x: 5, y: 66, z: 1 },
+              expected_block: "minecraft:stone_bricks",
+              total_cells: 15,
+              sampled_cells: 15,
+              matching_cells: allMatch ? 15 : 14,
+              mismatched_cells: allMatch ? 0 : 1,
+              unobserved_cells: 0,
+              within_survey_bounds: true,
               complete: true,
               all_match: allMatch,
             },
@@ -1372,6 +1390,28 @@ describe("Minecraft agency sequencing", () => {
         gatewayCallResults: gatewayResults(false),
       }).map((entry) => entry.requirement_id),
     ).toEqual(["R2"]);
+    for (const invalidSurvey of [
+      { environment_binding_ref: "environment_binding:other-world" },
+      { observed_at: "2026-10-27T11:59:59.999Z" },
+      { freshness_age_ms: 300 },
+      { result: { target_geometry_verification: {
+        ...gatewayResults(true)[2].observation.result.target_geometry_verification,
+        sampled_cells: 14,
+      } } },
+    ]) {
+      const results = gatewayResults(true);
+      results[2].observation = {
+        ...results[2].observation,
+        ...invalidSurvey,
+      };
+      expect(
+        buildMinecraftAgencyCompoundCoverageResolutions({
+          compoundContract: requirements,
+          priorRequests: [inspect, mutation, verification],
+          gatewayCallResults: results,
+        }).map((entry) => entry.requirement_id),
+      ).toEqual(["R2"]);
+    }
   });
 
   it("requires exact evidence for every mutation in a bounded command program", () => {
@@ -1435,7 +1475,11 @@ describe("Minecraft agency sequencing", () => {
         { id: "R5", text: "Verify the finished result after changing it." },
       ],
     };
-    const verificationResult = (callId: string, allMatch: boolean) =>
+    const verificationResult = (
+      callId: string,
+      verificationRequest: Record<string, any>,
+      allMatch: boolean,
+    ) =>
       observedResult(
         HELIX_MINECRAFT_SPATIAL_REGION_INSPECT_CAPABILITY,
         callId,
@@ -1443,6 +1487,15 @@ describe("Minecraft agency sequencing", () => {
         {
           result: {
             target_geometry_verification: {
+              from: verificationRequest.arguments.verification_from,
+              to: verificationRequest.arguments.verification_to,
+              expected_block: verificationRequest.arguments.expected_block,
+              total_cells: callId.startsWith("wall") ? 15 : 1,
+              sampled_cells: callId.startsWith("wall") ? 15 : 1,
+              matching_cells: allMatch ? (callId.startsWith("wall") ? 15 : 1) : 0,
+              mismatched_cells: allMatch ? 0 : 1,
+              unobserved_cells: 0,
+              within_survey_bounds: true,
               complete: true,
               all_match: allMatch,
             },
@@ -1458,8 +1511,8 @@ describe("Minecraft agency sequencing", () => {
         gatewayCallResults: [
           observedResult("com.casimirbot.minecraft.command", "wall"),
           observedResult("com.casimirbot.minecraft.command", "fire"),
-          verificationResult("wall-verification", true),
-          verificationResult("fire-verification", true),
+          verificationResult("wall-verification", wallVerification, true),
+          verificationResult("fire-verification", fireVerification, true),
         ],
       }).map((entry) => entry.requirement_id),
     ).toEqual(["R5"]);
@@ -1470,8 +1523,8 @@ describe("Minecraft agency sequencing", () => {
         gatewayCallResults: [
           observedResult("com.casimirbot.minecraft.command", "wall"),
           observedResult("com.casimirbot.minecraft.command", "fire"),
-          verificationResult("wall-verification", true),
-          verificationResult("fire-verification", false),
+          verificationResult("wall-verification", wallVerification, true),
+          verificationResult("fire-verification", fireVerification, false),
         ],
       }),
     ).toEqual([]);

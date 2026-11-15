@@ -10,6 +10,10 @@ import type {
   RunCodexNativeAppServerTurnInput,
 } from "../app-server-turn";
 import { runCodexNativeWorkstationTurn } from "../workstation-turn";
+import { physicsGlyphClientTransport } from "../../../../physics-glyphs/client-transport";
+import { applyPhysicsGlyphCommand, createPhysicsGlyphWorkspace, observePhysicsGlyphWorkspace } from "@shared/physics-glyphs/workspace";
+import { createHandTableScenario } from "@shared/physics-glyphs/scenario-example";
+import { PHYSICS_SCENARIO_ASK_CAPABILITIES } from "@shared/physics-glyphs/ask-context";
 
 const nativeResult = (input: {
   turn: RunCodexNativeAppServerTurnInput;
@@ -115,6 +119,58 @@ const readBinding = (prompt: string) =>
 describe("Codex native governed workstation turn", () => {
   beforeEach(async () => {
     await resetAccountSessionStore();
+  });
+
+  it("re-enters a validated scenario's actual client acknowledgment within the native turn", async () => {
+    // Scripted native runtime fixture: this verifies the adapter, not model reasoning quality.
+    const receipt = await signInLocalAccountSession({ profile_id: "profile:native-physics", account_type: "user" });
+    const accountContext = await resolveWorkstationGatewayAccountContext(receipt.session?.session_id);
+    const owner = { profileId: accountContext.profile_id!, sessionId: accountContext.session_id! };
+    let workspace = createPhysicsGlyphWorkspace("native-physics-scene");
+    const peer = physicsGlyphClientTransport.register(owner, observePhysicsGlyphWorkspace(workspace));
+    const poll = setInterval(() => {
+      const job = physicsGlyphClientTransport.poll(owner, peer.peerId, peer.token, observePhysicsGlyphWorkspace(workspace));
+      if (!job) return;
+      const outcome = applyPhysicsGlyphCommand(workspace, job.command); workspace = outcome.workspace;
+      physicsGlyphClientTransport.acknowledge(owner, peer.peerId, peer.token, job.requestId, outcome.ok, observePhysicsGlyphWorkspace(workspace));
+    }, 10);
+    try {
+      const result = await runCodexNativeWorkstationTurn({
+        prompt: "Why can't my hand go through the table?", turnId: "ask:native-physics", cwd: process.cwd(),
+        accountContext, physicsGlyphPeerId: peer.peerId, allowedWorkstationTools: [...PHYSICS_SCENARIO_ASK_CAPABILITIES],
+        nativeTurnRunner: async turn => {
+          const admission = await turn.validateRouteProposal({ schema: "helix.runtime_semantic_route_proposal.v1",
+            turn_id: turn.turnId, prompt_hash: readBinding(turn.prompt).prompt_hash, proposal_source: "agent_runtime",
+            proposed_route: "physics_scenario", proposed_tool_family: "workstation_action",
+            proposed_capability_id: "physics-glyphs.catalog", proposed_capability_ids: [...PHYSICS_SCENARIO_ASK_CAPABILITIES],
+            confidence: "high", uncertainty: [], reason_summary: "Compose a catalog-supported qualitative contact scenario.", supporting_hint_refs: [] });
+          expect(admission.ok).toBe(true);
+          const execute = (capabilityId: string, args: Record<string, unknown>, iteration: number) => turn.executeCapability({
+            capabilityId, arguments: args, iteration, callId: `physics:${iteration}`, providerExecutionId: "fixture:native-physics",
+            signal: new AbortController().signal,
+          });
+          const catalog = await execute("physics-glyphs.catalog", {}, 1);
+          expect(catalog.ok).toBe(true);
+          const broken = createHandTableScenario(); broken.states = broken.states.filter(s => s.conceptId !== "electron.spin");
+          const invalid = await execute("physics-glyphs.validate_scenario", { scenario: broken }, 2);
+          expect((invalid.content as any).observation.valid).toBe(false);
+          const scenario = createHandTableScenario();
+          const valid = await execute("physics-glyphs.validate_scenario", { scenario }, 3);
+          expect((valid.content as any).observation.valid).toBe(true);
+          const inspected = await execute("physics-glyphs.inspect", {}, 4);
+          expect((inspected.content as any).observation.client_execution_verified).toBe(true);
+          const revision = (inspected.content as any).observation.scene_observation.scene.revision;
+          const composed = await execute("physics-glyphs.command", { command: { type: "compose_scenario", expectedRevision: revision, scenario } }, 5);
+          expect(composed.content).toMatchObject({ observation: { workstation_action: null, client_execution_verified: true,
+            command_applied: true, calculation_executed: false, scene_observation: { scene: { revision: revision + 1, configuration: { preset: "scenario", scenario } }, result: { representation: "qualitative", metrics: [] } } }, terminal_eligible: false });
+          return nativeResult({ turn, proposal: admission.proposal!, admitted: admission.admittedCapabilityIds,
+            executed: [...PHYSICS_SCENARIO_ASK_CAPABILITIES], observationRefs: [composed.observationRef!], ok: composed.ok });
+        },
+      });
+      expect(result.ok).toBe(true);
+      expect(result.gatewayCallResults).toHaveLength(5);
+      expect(workspace.scene.configuration.preset).toBe("scenario");
+    } finally { clearInterval(poll); physicsGlyphClientTransport.disconnect(owner, peer.peerId, peer.token); }
   });
 
   it("intersects account policy, goal tools, route admission, and gateway execution", async () => {

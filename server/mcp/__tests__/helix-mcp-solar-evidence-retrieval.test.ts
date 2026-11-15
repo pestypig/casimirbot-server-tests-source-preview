@@ -161,9 +161,14 @@ describe('original solar policy through actual MCP retrieval tool',()=>{
     expect(challenges).toHaveLength(1);expect(challenges[0]).toContain(`scope="${SOLAR_RESEARCH_READ_SCOPE}"`);
     expect(JSON.stringify(result)).not.toContain('UI_TEST_ONLY_RESTRICTED_CONTENT');expect(put).not.toHaveBeenCalled();
   });
-  it.each(['public','attenuated'])('rejects %s account policy even with research scope',async mode=>{
+  it('allows a research-scoped user to retrieve owner solar evidence',async()=>{
+    const actor=principal();actor.accountType='user';actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+    const {result,put}=await call(actor,wrap(solar()));
+    expect(result.isError,JSON.stringify(result)).not.toBe(true);
+    expect(put).toHaveBeenCalledOnce();
+  });
+  it('rejects an attenuated principal even with research scope',async()=>{
     const actor=principal();actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
-    if(mode==='public') actor.accountType='user';
     const {result,put}=await call(actor,wrap(solar()));
     expect(result.isError).toBe(true);expect(typedFailure(result)).toMatchObject({error:'account_policy_blocked'});
     expect(put).not.toHaveBeenCalled();expect(JSON.stringify(result)).not.toContain('UI_TEST_ONLY_RESTRICTED_CONTENT');

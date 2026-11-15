@@ -2,7 +2,8 @@ import { newDb } from "pg-mem";
 import { afterEach, expect, it, vi } from "vitest";
 import { migration093 } from "../../../db/migrations/093_room_external_task_result";
 import { migration098 } from "../../../db/migrations/098_native_hosted_room_results";
-import { RoomMissionResultRepository, createRoomMissionResult, projectRoomMissionResultReceipt } from "../room-mission-result";
+import { RoomMissionResultRepository, createRoomMissionResult,
+  roomMissionResultRecordSchema, projectRoomMissionResultReceipt } from "../room-mission-result";
 import { ephemeralPairingVault } from "./pairing-vault-fixture";
 import { hostedResultRecord, resultFixtureNow } from "./native-hosted-room-result-fixture";
 
@@ -44,6 +45,23 @@ it("stores and recovers an encrypted hosted observation without a local room or 
     { missionId: "selection:other" }, { missionRevision: 2 }]) {
     expect(await recovered.listEventRefs({ ...query, ...patch })).toEqual([]);
   }
+});
+
+it("persists a broker-reconciled origin without changing legacy result digests", async () => {
+  const f = await fixture();
+  const verified = createRoomMissionResult({ ownerProfileId: f.record.ownerProfileId,
+    envelope: f.record.envelope, request: f.record.request,
+    origin: "broker_reconciled_command_report", now: resultFixtureNow });
+  expect(verified.requestDigest).not.toBe(f.record.requestDigest);
+  expect(f.record.origin).toBeUndefined();
+  expect(roomMissionResultRecordSchema.safeParse({ ...verified,
+    origin: undefined }).success).toBe(false);
+  expect(await f.hosted.submit(verified)).toEqual(verified);
+  expect(await f.hosted.read(verified.ownerProfileId,
+    verified.request.steeringEventRef)).toEqual(verified);
+  expect(projectRoomMissionResultReceipt(verified)).toMatchObject({
+    origin: "broker_reconciled_command_report",
+    room_publication_attempted: false });
 });
 
 it("keeps local and hosted writes in distinct scopes before sealing or committing", async () => {

@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { discordPersonalStreamId } from "@shared/discord-stream-selection";
+import { helixSharedLiveRoomIdSchema } from
+  "@shared/contracts/helix-shared-live-room-agent.v1";
 
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
@@ -16,13 +19,16 @@ vi.mock("../../helix-ask/realtime-room/room-store/rooms", () => ({
   readSharedRealtimeRoomMembership: mocks.membership,
 }));
 
-import { inspectDiscordStreamProposal, proposeDiscordStream,
-  requireDiscordStreamOwner } from "../discord-stream-selection";
+import { inspectDiscordStream, inspectDiscordStreamProposal, proposeDiscordStream,
+  requireDiscordStreamOwner, requirePersonalDiscordStreamDestination } from
+  "../discord-stream-selection";
 
 const profileId = "owner-profile";
 const roomId = "shared_realtime_room:ce03ad8e-d0cb-4d73-8324-94b069f8e8c8";
 const guildId = "1326743635819237396";
 const channelId = "1326743635819237399";
+const personalSessionId = "discord_session:ce03ad8e-d0cb-4d73-8324-94b069f8e8c8";
+const commanderId = "1326743635819237398";
 const session = (sharedRoomId = roomId) => ({
   status: "active", linked_profile_id: profileId,
   shared_live_room_id: sharedRoomId, guild_id: guildId,
@@ -67,6 +73,131 @@ describe("Discord stream destination binding", () => {
     } }] });
     await expect(requireDiscordStreamOwner(profileId, roomId))
       .rejects.toMatchObject({ code: "discord_stream_channel_not_bound" });
+  });
+});
+
+describe("personal Discord stream destination binding", () => {
+  const personalSession = () => ({
+    ...session(null), session_id: personalSessionId,
+    commander_discord_user_id: commanderId,
+  });
+
+  it("resolves an exact linked channel without Hosted Room access", async () => {
+    mocks.roomsAccess.mockResolvedValue(false);
+    mocks.query.mockResolvedValue({ rows: [{ guild_id: guildId,
+      session_json: personalSession() }] });
+    await expect(requirePersonalDiscordStreamDestination({
+      profileId, sessionId: personalSessionId,
+    })).resolves.toEqual({ guildId, channelId });
+    expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining(
+      "WHERE session_id=$1 AND linked_profile_id=$2"),
+    [personalSessionId, profileId]);
+    expect(mocks.roomsAccess).not.toHaveBeenCalled();
+    expect(mocks.membership).not.toHaveBeenCalled();
+  });
+
+  it("routes the distinct personal stream key through linked-session ownership", async () => {
+    const personalStreamId = discordPersonalStreamId(personalSessionId);
+    expect(personalStreamId).toBeTruthy();
+    expect(helixSharedLiveRoomIdSchema.safeParse(personalStreamId).success).toBe(false);
+    mocks.roomsAccess.mockResolvedValue(false);
+    mocks.query.mockResolvedValue({ rows: [{ guild_id: guildId,
+      session_json: personalSession() }] });
+    await expect(requireDiscordStreamOwner(profileId, personalStreamId!))
+      .resolves.toEqual({ guildId, channelId });
+    expect(mocks.roomsAccess).not.toHaveBeenCalled();
+    expect(mocks.membership).not.toHaveBeenCalled();
+    await expect(requireDiscordStreamOwner(profileId,
+      "discord_personal_stream:invalid"))
+      .rejects.toMatchObject({ code: "discord_stream_personal_session_invalid" });
+  });
+
+  it("inspects the personal stream ledger without a Hosted Room", async () => {
+    const personalStreamId = discordPersonalStreamId(personalSessionId)!;
+    mocks.roomsAccess.mockResolvedValue(false);
+    mocks.query.mockResolvedValueOnce({ rows: [{ guild_id: guildId,
+      session_json: personalSession() }] })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    await expect(inspectDiscordStream({ profileId,
+      roomId: personalStreamId })).resolves.toMatchObject({
+      room_id: personalStreamId,
+      destination: { guild_id: guildId, channel_id: channelId },
+      active: false, revision: 0,
+    });
+    expect(mocks.roomsAccess).not.toHaveBeenCalled();
+    expect(mocks.membership).not.toHaveBeenCalled();
+  });
+
+  it("exposes only a delivered message for the current stream revision and channel", async () => {
+    const personalStreamId = discordPersonalStreamId(personalSessionId)!;
+    const messageId = "333333333333333333";
+    const sourceRef = "codex-thread:11111111-1111-4111-8111-111111111111";
+    const state = { profile_id: profileId, room_id: personalStreamId,
+      guild_id: guildId, channel_id: channelId, device_ref: "desktop:owner",
+      revision: 3, active: true, source_mode: "selected",
+      source_refs: [sourceRef], last_discord_message_id: messageId,
+      approval_id: "approval:exact", approval_expires_at: new Date(Date.now() + 60_000),
+      approval_duration_hours: 1 };
+    mocks.query.mockResolvedValueOnce({ rows: [{ guild_id: guildId,
+      session_json: personalSession() }] })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({ rows: [state] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ discord_message_id: messageId,
+        source_ref: sourceRef, stream_revision: 3, guild_id: guildId,
+        channel_id: channelId, completed_at: new Date("2026-10-20T12:00:00Z") }] });
+    const inspected = await inspectDiscordStream({ profileId, roomId: personalStreamId });
+    expect(inspected).toMatchObject({ approval_destination_matches_current: true,
+      last_delivery: { discord_message_id: messageId, source_ref: sourceRef,
+        revision: 3, guild_id: guildId, channel_id: channelId,
+        delivered_at: "2026-10-20T12:00:00.000Z" } });
+    expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining(
+      "stream_revision=$4 AND guild_id=$5 AND channel_id=$6"),
+    [profileId, personalStreamId, messageId, 3, guildId, channelId]);
+  });
+
+  it("does not expose a prior delivery after the linked destination changes", async () => {
+    const personalStreamId = discordPersonalStreamId(personalSessionId)!;
+    mocks.query.mockResolvedValueOnce({ rows: [{ guild_id: guildId,
+      session_json: personalSession() }] })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({ rows: [{ guild_id: guildId,
+        channel_id: "444444444444444444", active: true, revision: 3,
+        last_discord_message_id: "333333333333333333", source_mode: "selected",
+        source_refs: [], approval_expires_at: new Date(Date.now() + 60_000),
+        approval_duration_hours: 1 }] })
+      .mockResolvedValueOnce({ rows: [] });
+    await expect(inspectDiscordStream({ profileId, roomId: personalStreamId }))
+      .resolves.toMatchObject({ approval_destination_matches_current: false,
+        last_delivery: null });
+    expect(mocks.query).toHaveBeenCalledTimes(4);
+  });
+
+  it("rejects a missing, stale or mismatched owner link", async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ guild_id: guildId,
+        session_json: { ...personalSession(), status: "ended" } }] })
+      .mockResolvedValueOnce({ rows: [{ guild_id: guildId,
+        session_json: { ...personalSession(), linked_profile_id: "other" } }] });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await expect(requirePersonalDiscordStreamDestination({
+        profileId, sessionId: personalSessionId,
+      })).rejects.toMatchObject({ code: "discord_stream_personal_channel_not_bound" });
+    }
+  });
+
+  it("rejects malformed targets and unbound Discord identities", async () => {
+    await expect(requirePersonalDiscordStreamDestination({
+      profileId, sessionId: "shared_realtime_room:wrong-kind",
+    })).rejects.toMatchObject({ code: "discord_stream_personal_session_invalid" });
+    expect(mocks.query).not.toHaveBeenCalled();
+    mocks.query.mockResolvedValue({ rows: [{ guild_id: guildId,
+      session_json: { ...personalSession(), commander_discord_user_id: null } }] });
+    await expect(requirePersonalDiscordStreamDestination({
+      profileId, sessionId: personalSessionId,
+    })).rejects.toMatchObject({ code: "discord_stream_personal_channel_not_bound" });
   });
 });
 

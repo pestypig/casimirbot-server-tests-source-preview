@@ -41,6 +41,23 @@ it("requires persistence even for an exact terminal-result retry with no SQL wri
   } finally { transaction.mockRestore(); }
 });
 
+it("rejects an exact-result retry if the retained canonical payload changed under its hash", async () => {
+  const query = vi.fn(async (sql: string) => ({ rows: sql.includes("FROM helix_environment_action_requests")
+    ? [{ ...request, status: "succeeded" }]
+    : [{ result_payload: { ...result, summary: "A substituted result." },
+      submitted_result_hash: environmentConnectorSha256(result),
+      result_hash: environmentConnectorSha256(result), received_at: completedAt,
+      provenance_valid: true, eligible_for_current_turn_reentry: false }] }));
+  const transaction = vi.spyOn(roomDatabase, "withSharedRealtimeRoomTransaction")
+    .mockImplementation(async callback => callback({ query } as never));
+  try {
+    await expect(submitEnvironmentActionResult({
+      claim: { authorityId: request.action_authority_id } as never, result,
+    })).rejects.toThrow("environment_action_result_hash_mismatch");
+    expect(query.mock.calls.every(([sql]) => sql.trim().startsWith("SELECT"))).toBe(true);
+  } finally { transaction.mockRestore(); }
+});
+
 const request = helixEnvironmentActionRequestSchema.parse({
   schema: HELIX_ENVIRONMENT_ACTION_REQUEST_SCHEMA,
   action_request_id: "environment_action_request:canonicalization",

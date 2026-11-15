@@ -14,7 +14,11 @@ import {
   resolveEnvironmentAdapterProfile,
   validateEnvironmentAdapterManifest,
 } from "../services/situation-room/environment-adapter-registry";
-import type { HelixEnvironmentSourceManifest } from "@shared/helix-environment-source-manifest";
+import {
+  helixEnvironmentSourceManifestSchema,
+  type HelixEnvironmentSourceManifest,
+} from "@shared/helix-environment-source-manifest";
+import { helixEnvironmentProbeResultSchema } from "@shared/helix-environment-probe";
 
 const minecraftManifest = (): HelixEnvironmentSourceManifest =>
   structuredClone(minecraftManifestFixture) as HelixEnvironmentSourceManifest;
@@ -105,6 +109,31 @@ describe("environment adapter registry", () => {
       worldId: "minecraft:fabric-essential:test-world",
     });
     expect(admitted.ok).toBe(true);
+  });
+
+  it("admits the installed companion sensor's read-only probe manifest", () => {
+    const manifest = minecraftManifest();
+    manifest.domain_adapter = "minecraft.fabric_mod.v1";
+    manifest.supported_probe_types = [
+      ...manifest.supported_probe_types,
+      "companion_poststate",
+      "companion_region",
+    ];
+    expect(helixEnvironmentSourceManifestSchema.safeParse(manifest).success).toBe(true);
+    expect(assertEnvironmentAdapterManifest({
+      manifest,
+      worldId: "minecraft:integrated-path-sha256:test-world",
+    }).ok).toBe(true);
+    const profile = resolveEnvironmentAdapterProfile({
+      domainAdapter: "minecraft.fabric_mod.v1",
+      worldId: "minecraft:integrated-path-sha256:test-world",
+    }).profile;
+    expect(helixEnvironmentAdapterProfileSchema.safeParse(profile).success).toBe(true);
+    for (const probeType of ["companion_poststate", "companion_region"]) {
+      expect(profile.allowed_probe_types).toContain(probeType);
+      expect(helixEnvironmentProbeResultSchema.shape.probe_type.safeParse(probeType).success).toBe(true);
+    }
+    expect(helixEnvironmentProbeResultSchema.shape.probe_type.safeParse("companion_command").success).toBe(false);
   });
 
   it("fails closed for unknown and cross-domain world identities", () => {

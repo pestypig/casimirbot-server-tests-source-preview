@@ -17,6 +17,8 @@ import { reconcileHistoricalResponsesActionFeedback } from
   "../responses-action-historical-feedback";
 import { readStoredResponsesProgressFeedback } from
   "../responses-action-stored-progress";
+import { readStoredResponsesOutcomeReentry } from
+  "../responses-action-outcome-reentry";
 import { parseResponsesDecisionSnapshot,
   responsesActionDecisionIdempotencyKey } from
   "../responses-action-decision-snapshot";
@@ -557,6 +559,97 @@ describe("protected in-motion checkpoint capture", () => {
     expect(readSuccessor).toHaveBeenCalledTimes(2);
     expect(receipt).toMatchObject({ status: "blocked", reason: "capture_cancelled",
       automatic_retry_allowed: false });
+  });
+});
+
+describe("settled outcome re-entry without a running successor", () => {
+  const binding = { profileRef: "profile:one", authenticatedMcpClientRef: "client:one",
+    clientSessionRef: "session:one", clientContinuationRef: "task:one",
+    bindingId: "binding:one", bindingEpoch: 2,
+    helixConversationId: "chat:one", missionId: null, runId: "run:one" };
+
+  it("returns an exact measured result after the resident maneuver settles, without a new source or action", async () => {
+    const { firstSource, link, result } = await fixture();
+    const store = { verifyTaskAssociation: vi.fn(async () => ({})) };
+    const readDecisionSource = vi.fn(async () => ({
+      status: "decision_source_verified" as const, source: firstSource,
+      historical_evidence_only: true as const, execution_authority: false as const,
+      automatic_replay_allowed: false as const }));
+    const readResult = vi.fn(async () => result);
+    const outcome = await readStoredResponsesOutcomeReentry({ link, binding },
+      store as never, { readDecisionSource: readDecisionSource as never,
+        readResult: readResult as never });
+    expect(outcome).toMatchObject({ status: "outcome_recorded",
+      decision_id: "decision:one", choice_id: "advance:one",
+      action_request_id: "request:one", workflow_id: "workflow:one",
+      run_id: "run:one", goal_id: "goal:one", outcome: "failed",
+      result_evidence_ref: "environment_action_evidence:one",
+      progress_observation_refs: ["environment_action_event:two"],
+      player_motion_performed: true, controls_released: true,
+      native_result_verified: true, historical_evidence_only: true,
+      current_admission_authority: false, execution_authority: false,
+      goal_progress_verified: false, automatic_retry_allowed: false });
+    expect(readDecisionSource).toHaveBeenCalledTimes(1);
+    expect(readResult).toHaveBeenCalledTimes(1);
+    expect(store.verifyTaskAssociation).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports interruption but never treats it as a new movement menu", async () => {
+    const { firstSource, link, result } = await fixture();
+    if (result.status !== "reconciled") throw new Error("missing native result");
+    const outcome = await readStoredResponsesOutcomeReentry({ link, binding },
+      { verifyTaskAssociation: vi.fn(async () => ({})) } as never, {
+        readDecisionSource: vi.fn(async () => ({
+          status: "decision_source_verified", source: firstSource })) as never,
+        readResult: vi.fn(async () => ({ ...result,
+          outcome: "manual_override" })) as never });
+    expect(outcome).toMatchObject({ status: "interrupted",
+      outcome: "manual_override", current_admission_authority: false,
+      execution_authority: false, automatic_retry_allowed: false });
+    const succeeded = await readStoredResponsesOutcomeReentry({ link, binding },
+      { verifyTaskAssociation: vi.fn(async () => ({})) } as never, {
+        readDecisionSource: vi.fn(async () => ({
+          status: "decision_source_verified", source: firstSource })) as never,
+        readResult: vi.fn(async () => ({ ...result,
+          outcome: "succeeded" })) as never });
+    expect(succeeded).toMatchObject({ status: "outcome_recorded",
+      outcome: "succeeded", goal_progress_verified: false,
+      automatic_retry_allowed: false });
+  });
+
+  it("fails closed on missing evidence, wrong choice, pending result, or binding loss", async () => {
+    const { firstSource, link, result } = await fixture();
+    const store = { verifyTaskAssociation: vi.fn(async () => ({})) };
+    const decision = vi.fn(async () => ({ status: "decision_source_verified",
+      source: firstSource }));
+    const native = vi.fn(async () => result);
+    const read = (choiceLink = link, sourceReader = decision,
+      resultReader = native, verifier = store) =>
+      readStoredResponsesOutcomeReentry({ link: choiceLink, binding },
+        verifier as never, { readDecisionSource: sourceReader as never,
+          readResult: resultReader as never });
+    expect(await read({ ...link, choice_id: "unrecorded" }))
+      .toMatchObject({ status: "blocked", reason: "decision_identity_mismatch" });
+    expect(native).not.toHaveBeenCalled();
+    expect(await read(link, vi.fn(async () => ({ status: "blocked",
+      reason: "snapshot_missing" })) as never))
+      .toMatchObject({ status: "blocked", reason: "decision_source_unavailable" });
+    expect(await read(link, decision, vi.fn(async () => ({ status: "pending",
+      action_request_id: link.action_request_id })) as never))
+      .toMatchObject({ status: "blocked", reason: "native_result_unresolved" });
+    expect(await read(link, decision, vi.fn(async () => ({ ...result,
+      action_request_id: "request:other" })) as never))
+      .toMatchObject({ status: "blocked", reason: "decision_identity_mismatch" });
+    let checks = 0;
+    expect(await read(link, decision, native, {
+      verifyTaskAssociation: vi.fn(async () => {
+        if (++checks === 2) throw new Error("revoked"); return {};
+      }) })) .toMatchObject({ status: "blocked", reason: "binding_mismatch" });
+    const abort = new AbortController(); abort.abort();
+    const cancelled = await readStoredResponsesOutcomeReentry({ link, binding,
+      signal: abort.signal }, store as never, {
+      readDecisionSource: decision as never, readResult: native as never });
+    expect(cancelled).toMatchObject({ status: "blocked", reason: "read_cancelled" });
   });
 });
 

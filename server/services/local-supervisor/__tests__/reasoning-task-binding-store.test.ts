@@ -90,6 +90,24 @@ const issueAndClaim = (store: HelixReasoningTaskBindingStore) => {
 };
 
 describe("HelixReasoningTaskBindingStore", () => {
+  it("selects only the personal grant's MCP client when several tasks share a profile", () => {
+    const { store, entries, advance } = setup();
+    const first = issueAndClaim(store).binding;
+    entries.push(presence({ authenticated_mcp_client_ref: "mcp-client-other",
+      client_session_ref: "client-session-other", conversation_thread_ref: "provider-thread-other" }));
+    advance(1);
+    const issued = store.issueClaim({ profileRef: "profile-current", clientSessionRef: "client-session-other",
+      helixConversationId: "helix-conversation-other", missionId: null, runId: null });
+    const second = store.claim({ profileRef: "profile-current", authenticatedMcpClientRef: "mcp-client-other",
+      clientSessionRef: "client-session-other", claimHandle: issued.claim_handle });
+    expect(store.inspectLatest({ profileRef: "profile-current" }).reasoning_binding_id)
+      .toBe(second.reasoning_binding_id);
+    expect(store.findOwnedBindingId({ profileRef: "profile-current",
+      authenticatedMcpClientRef: "mcp-client-current" })).toBe(first.reasoning_binding_id);
+    expect(store.inspectLatest({ profileRef: "profile-current",
+      authenticatedMcpClientRef: "mcp-client-current" }).reasoning_binding_id)
+      .toBe(first.reasoning_binding_id);
+  });
   it("O2 preserves a healthy binding and its epoch when a replacement fails validation", () => {
     const { store } = setup();
     const { binding } = issueAndClaim(store);

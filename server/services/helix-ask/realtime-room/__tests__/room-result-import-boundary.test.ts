@@ -13,7 +13,9 @@ describe('room-result gateway import boundary', () => {
       capability_id: 'room.mission_result.read_selected',
       output_observation_schema: 'helix.room_mission_result_observation.v1',
       mutating: false, terminal_eligible: false,
+      safety_tags: expect.arrayContaining(['owner_selected_source', 'current_consent']),
     });
+    expect(roomMissionResultManifest.safety_tags).not.toContain('developer_only');
     await expect(executeRoomMissionResultRead({ args: {}, turnId: 'unadmitted' })).resolves.toMatchObject({
       ok: false, status: 'blocked', error: 'room_result_source_not_admitted',
       observation: { assistant_answer: false, terminal_eligible: false },

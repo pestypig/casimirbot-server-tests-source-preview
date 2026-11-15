@@ -1,0 +1,192 @@
+{
+  "observed_at": "2026-11-15T06:20:52.936087+00:00",
+  "status": "reviewed unpublished non-standalone proposal",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "scope": "17 platform test files: account linking, attributed solar media, ordinary-account research access, migration reentry, Minecraft command classification, UI discovery, bounded provider parity and sanitized storage diagnostics.",
+  "rights_review": "First-party test changes. New authority values and keys are generated synthetic fixtures; external media URLs are mock inputs, not fetched or redistributed content. Existing public fixture literals/notices retained. No private runtime artifacts exported.",
+  "validation": {
+    "observed_at": "2026-11-15T06:20:52.504890+00:00",
+    "status": "pass_after_focused_fixture_correction",
+    "initial_passed": 197,
+    "initial_failed": 2,
+    "initial_result": "current-platform-small-results.json",
+    "focused_retry": "platform-test-fixture-final-results.json",
+    "focused_retry_passed": 13,
+    "passed": 199,
+    "failed": 0,
+    "skipped": 0,
+    "method": "Replace complete assertion lists only for files rerun after reviewed test-only corrections. Preserve the initial failed run; separate related-only retry files are not double-counted.",
+    "runtime_modified": false
+  },
+  "test_scope": "Local mocked/in-memory route and gateway fixtures, test auth/runtime policy bypass and external DB disabled. Not installed, signed-account, hosted provider, live payment, worker-attested audio, or game acceptance.",
+  "new_imports": [
+    {
+      "path": "server/__tests__/discord-link.test.ts",
+      "import": "node:vm",
+      "kind": "external_or_alias"
+    },
+    {
+      "path": "server/__tests__/helix.public-ui-capability-audit.test.ts",
+      "import": "@shared/helix-public-ui-control-catalog.generated",
+      "dependency": "shared/helix-public-ui-control-catalog.generated.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "d66aa38412ff599baeae334b47d34670ae80a6c2fcdc13e3f5eddffacab942aa"
+    },
+    {
+      "path": "server/services/helix-ask/__tests__/internet-search-intent-workstation-context.test.ts",
+      "import": "@shared/helix-workstation-panel-ids.generated",
+      "dependency": "shared/helix-workstation-panel-ids.generated.ts",
+      "selected_in": [
+        "shared-public-source-review-r378"
+      ],
+      "sha256": "85a6f434fd5f9eb944ec5da7c5cf5135deac86e6c6b3ec0ef2da0e6d3999892d"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/provider-parity.test.ts",
+      "import": "../../../runtime/runtime-memory-governor",
+      "dependency": "server/services/runtime/runtime-memory-governor.ts",
+      "selected_in": [
+        "server-public-source-review-r382"
+      ],
+      "sha256": "7df6d1041347f913855320b319b2d1a684c887cb358fa81907fb18579078b61c"
+    }
+  ],
+  "new_omitted_dependencies": [],
+  "files": [
+    {
+      "path": "server/__tests__/discord-link.test.ts",
+      "canonical_sha256": "9ef80fd33c40ec0877246f06777504f85e10a2bf960efe729c9040e26cb7bdb2",
+      "export_sha256": "9ef80fd33c40ec0877246f06777504f85e10a2bf960efe729c9040e26cb7bdb2",
+      "previous_export_sha256": "83df9e82c5ab1ce1090d9384a1ce7fdf1fe342eeb4fb45767b1326eff63a54eb",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/discord-solar-message-send.test.ts",
+      "canonical_sha256": "db9fe1f07b475260795c1d4349944cf5b28e69e281750df97733620cc87aa24c",
+      "export_sha256": "db9fe1f07b475260795c1d4349944cf5b28e69e281750df97733620cc87aa24c",
+      "previous_export_sha256": "1a033c87e72602766670f7b325ddaa539a72c20d231de43664306576e4ccebad",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/discord-solar-preview-interaction.test.ts",
+      "canonical_sha256": "6b357648455468e7a702acef610f08afbabe29c12ed6ca0829be37af716c90ef",
+      "export_sha256": "19386cc0b4ea5e4727e08976447b51f675c017f92190659d5ca319dda20120b9",
+      "previous_export_sha256": "f69505a35757e070ae71f45c5e0e46205a44711dd0cc86d4a166244d4c8632f6",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/discord-solar-subscriptions.test.ts",
+      "canonical_sha256": "0722b9ff893072ceb2b5ca269ca5916f1dce2e5185209c3c9199ad057ba11ea3",
+      "export_sha256": "0722b9ff893072ceb2b5ca269ca5916f1dce2e5185209c3c9199ad057ba11ea3",
+      "previous_export_sha256": "f10581931823f5b866a1ee2ecbc7f83f499592323b19bfddbbd4156cd914aa63",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/helix.public-ui-capability-audit.test.ts",
+      "canonical_sha256": "10f8950cd33295aebfce842c69b992fde46ebf1e6d7dcd47a3b50c0d5d60eead",
+      "export_sha256": "10f8950cd33295aebfce842c69b992fde46ebf1e6d7dcd47a3b50c0d5d60eead",
+      "previous_export_sha256": "a9a4a794f22b0bbaa09586a2d97d2619008c5c5932dde284174a60f43bfd2b6d",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/__tests__/research-library-enrichment-gateway.test.ts",
+      "canonical_sha256": "39358e26a8adf0d360c348293bdd8c64a57494f3f1b8f3e2f8728317950d1a2e",
+      "export_sha256": "39358e26a8adf0d360c348293bdd8c64a57494f3f1b8f3e2f8728317950d1a2e",
+      "previous_export_sha256": "acdfa90d76795c4cfd7a0b5361c88028aa3679229ce01b92b3129421253061b2",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/db/__tests__/migrator-embedded-reentry.test.ts",
+      "canonical_sha256": "101b17313b493343916c6cb03151f2908c7ea48cf6713746cf5f42732696ec70",
+      "export_sha256": "101b17313b493343916c6cb03151f2908c7ea48cf6713746cf5f42732696ec70",
+      "previous_export_sha256": "4104bd82b7fc2678881124a52664ac514cee023360068357143b8825aff6323e",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-minecraft-action.test.ts",
+      "canonical_sha256": "120280b622073732e1b46fb7f087d5c96f4397481eb6e449925a12a27a743eba",
+      "export_sha256": "120280b622073732e1b46fb7f087d5c96f4397481eb6e449925a12a27a743eba",
+      "previous_export_sha256": "8e9d3c8393296bdb057f9472ff0aaf90f3c50987051f459b8acf181c532226ba",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-solar-package.test.ts",
+      "canonical_sha256": "16b94851875d59fded6d44e2f24b3d1ea9e73bb461a68abee80172d2610234be",
+      "export_sha256": "ad4168e48f5f8226f42323204529b84b725b8616fd39704c9bebed984cb374d3",
+      "previous_export_sha256": "6662484e877bbc81d397716d86e4c45b30a7a7e5bf62bf3a7971688c9b56ea1c",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/managed-ai-status.test.ts",
+      "canonical_sha256": "c1e9cba3947377c2205718e0cfc12d6cdd67a8ce5fe35352c3eb538436b20dae",
+      "export_sha256": "fb7e2a23f34561240f9fc050339ec6ece9694cb545da4eb491902937642b60c6",
+      "previous_export_sha256": "9161b1159714666e0fa084bd52c30d25dd43621f142456882f2014746804fe69",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/solar-magnetic-presentation.test.ts",
+      "canonical_sha256": "184322c7017a6f50d6ddbae9c7b3b5f935f61ecf08ea0e9df7db7dd7ffd2aa4c",
+      "export_sha256": "d816a05b12d20627390b67b22c2fb9f0ed8b5000553687060a550c73c6b523c1",
+      "previous_export_sha256": "4f999623433293c73bdc7992c3d435c28a9674c63b5c2c23aef5be93f802faa8",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/routes/__tests__/solar-profile-retention.test.ts",
+      "canonical_sha256": "86f9c631627acf38cff81713d942fb6aa3511fe49e2e3fc832630ac86f8502a4",
+      "export_sha256": "86f9c631627acf38cff81713d942fb6aa3511fe49e2e3fc832630ac86f8502a4",
+      "previous_export_sha256": "db0002aafab2806101f235a7b404d066c0cbd6b409178ff5b33b41ccd447f1e9",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/__tests__/internet-search-intent-workstation-context.test.ts",
+      "canonical_sha256": "830328849257b31903231b1eb03ce5e34915f0af6756d232356b232d818111da",
+      "export_sha256": "830328849257b31903231b1eb03ce5e34915f0af6756d232356b232d818111da",
+      "previous_export_sha256": "40c6353b8afdea7d86b6f1e83a6ea592e3b36b73a39f33de0232b0ec8fb247cf",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/minecraft-command-risk.test.ts",
+      "canonical_sha256": "0c7a2fee8261415cfbc6cca33f94d9ffbf3e3788a619b39e7379dddf97d5f3c1",
+      "export_sha256": "0c7a2fee8261415cfbc6cca33f94d9ffbf3e3788a619b39e7379dddf97d5f3c1",
+      "previous_export_sha256": "9ebd44dc195cb24ca8e6fae0d6f2fa0dc0f7e3fbb8dc27df8466efe523735ba8",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/provider-parity.test.ts",
+      "canonical_sha256": "8f01fd3e500a9c2425a6b3cb2469f45523dd9fa4f604ffa8bedc17bcde873c76",
+      "export_sha256": "8f01fd3e500a9c2425a6b3cb2469f45523dd9fa4f604ffa8bedc17bcde873c76",
+      "previous_export_sha256": "954df13de526e5c7da7d50770313448e87352b8c288dfa122d8cf209263aa187",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/helix-ask/workstation-tool-gateway/__tests__/theory-formal-verifier-preparation-policy.test.ts",
+      "canonical_sha256": "5ddf8770163270de432301d45c440cc125f6cfb8cdfa9e76f77ffe2edce88c49",
+      "export_sha256": "5ddf8770163270de432301d45c440cc125f6cfb8cdfa9e76f77ffe2edce88c49",
+      "previous_export_sha256": "bb316882aad8b7899355933e6844b179bf04a5da267b04a7b007987b330e8934",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "server/services/workspace-os/__tests__/workspace-storage-status.test.ts",
+      "canonical_sha256": "8c02ac50426564882c61e6a49b7b46c4d3d603465396a42cbf57e48fd2c95f19",
+      "export_sha256": "8c02ac50426564882c61e6a49b7b46c4d3d603465396a42cbf57e48fd2c95f19",
+      "previous_export_sha256": "4665304ea2724ed689e813187a3392036324b0041082d206718ca4374762bb52",
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "limits": [
+    "Explicit omitted first-party dependencies require separate review; this selection is not a standalone runnable package.",
+    "Current historical private mining-evidence integrity hold is unchanged.",
+    "Source freeze, replacement installed qualification and public publication remain open."
+  ],
+  "explicit_fixture_file_dependencies": [
+    {
+      "path": "docs/architecture/helix-agent-api-v1.md",
+      "publicly_selected": false,
+      "disposition": "Existing private documentation tree was already outside this non-standalone selection; the bounded parity test now names this exact first-party document. Separate export review required."
+    }
+  ]
+}

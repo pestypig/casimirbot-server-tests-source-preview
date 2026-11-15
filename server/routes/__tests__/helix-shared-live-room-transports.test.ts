@@ -1,10 +1,15 @@
 import express from "express";
+import crypto from "node:crypto";
 import request from "supertest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it, vi } from "vitest";
-import { buildHelixAccountCapabilityPolicy } from "@shared/helix-account-session";
+import { buildHelixAccountCapabilityPolicy,
+  buildHelixSharedRealtimeRoomsExperimentPolicy } from "@shared/helix-account-session";
 import { HELIX_AGENT_RUN_WRITE_SCOPE } from "@shared/contracts/helix-agent-api.v1";
+import { HELIX_ENVIRONMENT_ACTION_READ_SCOPE,
+  HELIX_ENVIRONMENT_ACTION_WRITE_SCOPE } from
+  "@shared/helix-environment-action";
 import {
   HELIX_SHARED_LIVE_ROOM_MANAGE_SCOPE,
   HELIX_SHARED_LIVE_ROOM_READ_SCOPE,
@@ -21,6 +26,8 @@ import {
   type SharedLiveRoomRunRoomBinding,
 } from "../../services/shared-live-room-control/binding-store";
 import { SharedLiveRoomControlService } from "../../services/shared-live-room-control/service";
+import { signNativeSourceReviewProof } from "../../services/shared-live-room-control/native-source-review-proof";
+import { ownerNodeRef } from "../../services/shared-live-room-control/owner-node-proof";
 import { validateSharedLiveRoomToolCatalog } from "../../../scripts/lib/helix-shared-live-room-live-acceptance";
 
 const ROOM_ID = "shared_realtime_room:room-transport-12345678";
@@ -81,7 +88,10 @@ type ControlDouble = {
   listRooms: ReturnType<typeof vi.fn>;
   inspectRoom: ReturnType<typeof vi.fn>;
   createRoom: ReturnType<typeof vi.fn>;
+  inspectNativeReviewedSourceReadiness: ReturnType<typeof vi.fn>;
   listSourceBindings: ReturnType<typeof vi.fn>;
+  listSourceBindingsForContext: ReturnType<typeof vi.fn>;
+  readSourceBindingForContext: ReturnType<typeof vi.fn>;
   createSourceBinding: ReturnType<typeof vi.fn>;
 };
 
@@ -148,6 +158,7 @@ const controlDouble = (): ControlDouble => {
       body: createReceipt,
       idempotencyReplayed: true,
     }),
+    inspectNativeReviewedSourceReadiness: vi.fn().mockResolvedValue(undefined),
     listSourceBindings: vi.fn().mockResolvedValue({
       ...receiptFlags,
       schema: "helix.shared_live_room.source_list_receipt.v1",
@@ -155,6 +166,12 @@ const controlDouble = (): ControlDouble => {
       content_role: "source_binding_observation_not_assistant_answer",
       room_id: ROOM_ID,
       bindings: [],
+    }),
+    readSourceBindingForContext: vi.fn().mockResolvedValue(null),
+    listSourceBindingsForContext: vi.fn().mockResolvedValue({
+      ...receiptFlags, schema: "helix.shared_live_room.source_list_receipt.v1",
+      operation: "room.source.list", room_id: ROOM_ID, bindings: [],
+      content_role: "source_binding_observation_not_assistant_answer",
     }),
     createSourceBinding: vi.fn().mockResolvedValue({
       status: 201,
@@ -257,6 +274,14 @@ const restApp = (input?: {
   control?: ControlFacade;
   bindings?: BindingDouble;
   authPrincipal?: HelixAgentApiPrincipal;
+  contextReader?: NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["readHostedMinecraftContext"];
+  credentialReader?: NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["readSourceCredentialState"];
+  worldAuthorityReader?: NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["readCompanionWorldAuthority"];
+  worldAuthorityWriter?: NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["configureCompanionWorldAuthority"];
+  worldEnvironmentList?: NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["listCompanionWorldEnvironments"];
+  sourceCandidates?: NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["listSourceCandidates"];
+  playerReleaseRequests?: NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["listPlayerReleaseRequests"];
+  playerReleaseReader?: NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["readPlayerRelease"];
 }): express.Express => {
   const app = express();
   app.use(
@@ -265,6 +290,14 @@ const restApp = (input?: {
       controlService: asControl(input?.control ?? controlDouble()),
       bindingStore: asBindings(input?.bindings ?? bindingDouble()),
       authenticate: async () => input?.authPrincipal ?? principal(),
+      readHostedMinecraftContext: input?.contextReader,
+      readSourceCredentialState: input?.credentialReader,
+      readCompanionWorldAuthority: input?.worldAuthorityReader,
+      configureCompanionWorldAuthority: input?.worldAuthorityWriter,
+      listCompanionWorldEnvironments: input?.worldEnvironmentList,
+      listSourceCandidates: input?.sourceCandidates,
+      listPlayerReleaseRequests: input?.playerReleaseRequests,
+      readPlayerRelease: input?.playerReleaseReader,
       rateLimit: false,
       enforceTransportSecurity: false,
     }),
@@ -274,6 +307,166 @@ const restApp = (input?: {
 
 describe("Shared Live Room REST facade", () => {
   const invite = `helix_live_${"x".repeat(32)}`;
+  it("accepts only a current native owner-node review for the exact Fabric world", async () => {
+    const roomId = "shared_realtime_room:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const localRoomId = "shared_realtime_room:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const worldId = `minecraft:integrated-path-sha256:${"a".repeat(64)}`;
+    const keys = crypto.generateKeyPairSync("ed25519");
+    const publicKey = keys.publicKey.export({ format: "der", type: "spki" }).toString("base64url");
+    const issuer = "https://issuer.example";
+    const clientId = "native-review-test";
+    vi.stubEnv("HELIX_AGENT_OAUTH_ISSUER", issuer);
+    vi.stubEnv("HELIX_AGENT_OAUTH_NATIVE_CLIENT_ID", clientId);
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION", "0");
+    const nativePrincipal = { ...principal(undefined, "user"),
+      oauthClientRef: `oauth_client:${crypto.createHash("sha256")
+        .update(`${issuer}\n${clientId}`).digest("hex")}`,
+      accountContext: { ...principal(undefined, "user").accountContext,
+        account_policy: buildHelixSharedRealtimeRoomsExperimentPolicy("user") } };
+    const now = Date.now();
+    const proof = signNativeSourceReviewProof("https://casimirbot.com", {
+      schema: "casimir.native_hosted_source_review_proof.v1",
+      room_id: roomId, local_room_id: localRoomId,
+      world_id: worldId, adapter: "minecraft.fabric_mod.v1",
+      review_ref: "setup_contract:cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      issued_at_ms: now, review_expires_at_ms: now + 60 * 60_000,
+      node_public_key: publicKey,
+    }, keys.privateKey);
+    const control = controlDouble();
+    const bindingId = "room_source_binding:dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const claimNativeSourceCredential = vi.fn(async () => ({
+      binding: { binding_id: bindingId,
+        expires_at: new Date(now + 60 * 60_000).toISOString() },
+      pluginConfig: { endpoint: "https://casimirbot.com/api/room-ingress/v1/bindings/test",
+        bearer_token: "test-native-bearer", source_id: "source-test",
+        room_id: roomId, world_id: worldId,
+        domain_adapter: "minecraft.fabric_mod.v1", execution_enabled: false },
+    }));
+    const app = express();
+    app.use("/api/v1/rooms", createHelixSharedLiveRoomRouter({
+      controlService: asControl(control),
+      authenticate: async () => nativePrincipal,
+      ownerNodeAttachmentStore: {
+        operate: vi.fn(),
+        nodeRef: ownerNodeRef(publicKey),
+        async inspectForOwner() {
+          return { node_ref: this.nodeRef, status: "reserved",
+            expires_at: new Date(now + 15 * 60_000).toISOString() };
+        },
+      } as unknown as NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["ownerNodeAttachmentStore"],
+      claimNativeSourceCredential: claimNativeSourceCredential as unknown as
+        NonNullable<Parameters<typeof createHelixSharedLiveRoomRouter>[0]>["claimNativeSourceCredential"],
+      rateLimit: false, enforceTransportSecurity: false,
+    }));
+    const url = `/api/v1/rooms/${encodeURIComponent(roomId)}/sources/native-reviewed`;
+    const preflightUrl = `${url}-preflight`;
+    const body = { review_proof: proof, request: { world_id: worldId,
+      domain_adapter: "minecraft.fabric_mod.v1" } };
+    await request(app).post(preflightUrl)
+      .send({ review_proof: proof }).expect(404);
+    await request(app).post(url).set("Idempotency-Key", "native-source-review-closed")
+      .send(body).expect(404);
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION", "1");
+    await request(app).post(url).set("Idempotency-Key", "native-source-review-no-owner")
+      .send(body).expect(404);
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION_OWNER",
+      nativePrincipal.accountProfileId);
+    await request(app).post(url).set("Idempotency-Key", "native-source-review-no-room")
+      .send(body).expect(404);
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION_ROOM", localRoomId);
+    await request(app).post(url).set("Idempotency-Key", "native-source-review-wrong-room")
+      .send(body).expect(404);
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION_ROOM", roomId);
+    const preflight = await request(app).post(preflightUrl)
+      .send({ review_proof: proof }).expect(200);
+    expect(preflight.body).toMatchObject({
+      schema: "casimir.native_hosted_source_preflight.v1",
+      room_id: roomId, world_id: worldId,
+      source_created: false, credential_included: false,
+      execution_enabled: false,
+      player_release_commands_available: false,
+      player_release_profile_proofs_available: false,
+    });
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_COMMANDS", "1");
+    vi.stubEnv("HELIX_MINECRAFT_PROFILE_RELEASE_PROOFS", "1");
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_ROOM_ID", roomId);
+    const releaseReady = await request(app).post(preflightUrl)
+      .send({ review_proof: proof }).expect(200);
+    expect(releaseReady.body).toMatchObject({
+      player_release_commands_available: true,
+      player_release_profile_proofs_available: true,
+      source_created: false, credential_included: false,
+    });
+    expect(control.inspectNativeReviewedSourceReadiness)
+      .toHaveBeenCalledWith(expect.objectContaining({
+        roomId, review: expect.objectContaining({ roomId, worldId }),
+      }));
+    expect(control.createSourceBinding).not.toHaveBeenCalled();
+    const created = await request(app).post(url).set("Idempotency-Key", "native-source-review-001")
+      .send(body);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(control.createSourceBinding).toHaveBeenCalledWith(expect.objectContaining({
+      roomId, nativeReviewedSource: expect.objectContaining({
+        worldId, roomId, expiresAtMs: proof.review_expires_at_ms }),
+    }));
+    const claimed = await request(app).post(
+      `/api/v1/rooms/${encodeURIComponent(roomId)}/sources/${encodeURIComponent(bindingId)}/native-credential-claim`)
+      .send({ review_proof: proof, claim_handle: "room_source_claim_test1234567890" })
+      .expect(200);
+    expect(claimed.headers["cache-control"]).toBe("no-store");
+    expect(claimed.body).toMatchObject({ room_id: roomId,
+      binding_id: bindingId, plugin_config: { world_id: worldId,
+        execution_enabled: false } });
+    expect(Date.parse(claimed.body.expires_at)).toBeGreaterThan(now);
+    expect(claimNativeSourceCredential).toHaveBeenCalledWith(expect.objectContaining({
+      bindingId, review: expect.objectContaining({ worldId }),
+    }));
+    await request(app).post(url).set("Idempotency-Key", "native-source-review-002")
+      .send({ ...body, request: { ...body.request,
+        world_id: `minecraft:integrated-path-sha256:${"b".repeat(64)}` } })
+      .expect(403);
+    const staleReview = await request(app).post(url).set("Idempotency-Key", "native-source-review-003")
+      .send({ ...body, review_proof: { ...proof,
+        node_public_key: crypto.generateKeyPairSync("ed25519").publicKey
+          .export({ format: "der", type: "spki" }).toString("base64url") } })
+      .expect(403);
+    expect(staleReview.body).toMatchObject({ error: "source_binding_invalid" });
+    vi.unstubAllEnvs();
+  });
+  it("keeps hosted Discord speaker links unavailable until explicitly enabled", async () => {
+    const prior = process.env.DISCORD_ROOM_SPEAKER_LINKS_ENABLED;
+    delete process.env.DISCORD_ROOM_SPEAKER_LINKS_ENABLED;
+    try {
+      const app = restApp();
+      await request(app).get(`/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/discord-speaker-links/availability`)
+        .expect(404);
+      await request(app).get(`/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/discord-speaker-links/reviews`)
+        .expect(404);
+      await request(app).post(`/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/discord-speaker-links/challenges`)
+        .send({ invitation_id: "discord_voice:22222222-2222-4222-8222-222222222222" })
+        .expect(404);
+    } finally {
+      if (prior === undefined) delete process.env.DISCORD_ROOM_SPEAKER_LINKS_ENABLED;
+      else process.env.DISCORD_ROOM_SPEAKER_LINKS_ENABLED = prior;
+    }
+  });
+  it("keeps the owner isolated-speech current check unavailable until enabled", async () => {
+    const prior = process.env.DISCORD_ISOLATED_STT_OWNER_CHECK_ENABLED;
+    delete process.env.DISCORD_ISOLATED_STT_OWNER_CHECK_ENABLED;
+    try {
+      await request(restApp()).post(`/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/discord-voice/isolated-stt/current`)
+        .send({}).expect(404);
+      await request(restApp()).post(`/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/discord-voice/isolated-stt/claim-dispatch`)
+        .send({}).expect(404);
+      await request(restApp()).post(`/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/discord-voice/isolated-stt/claim-publication`)
+        .send({}).expect(404);
+      await request(restApp()).post(`/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/discord-voice/isolated-stt/activate-own-key`)
+        .send({}).expect(404);
+    } finally {
+      if (prior === undefined) delete process.env.DISCORD_ISOLATED_STT_OWNER_CHECK_ENABLED;
+      else process.env.DISCORD_ISOLATED_STT_OWNER_CHECK_ENABLED = prior;
+    }
+  });
   it("accepts a purpose-bound invitation and derives joining identity from OAuth", async () => {
     const control = controlDouble();
     const response = await request(restApp({ control })).post("/api/v1/rooms/join")
@@ -428,6 +621,368 @@ describe("Shared Live Room REST facade", () => {
       idempotencyKey: "stable-source-create",
       request: { world_id: "minecraft:overworld" },
     });
+  });
+
+  it("returns credential-free status only after exact source owner checks", async () => {
+    const control = controlDouble();
+    const bindingId = "room_source_binding:11111111-1111-4111-8111-111111111111";
+    control.readSourceBindingForContext.mockResolvedValue({
+      binding_id: bindingId, room_id: ROOM_ID, status: "active",
+      source_id: "source:one", world_id: "minecraft:world-one",
+      domain_adapter: "minecraft.fabric_mod.v1",
+      scopes: ["world_events:write", "heartbeat:write"],
+      expires_at: "2026-07-27T20:00:00.000Z", revoked_at: null,
+      last_used_at: NOW,
+    } as never);
+    const credentialReader = vi.fn(async () => ({ bindingId, active: true as const,
+      expiresAtMs: Date.parse("2026-07-27T20:00:00.000Z") }));
+    const path = `/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/sources/${encodeURIComponent(bindingId)}/credential-status`;
+    const result = await request(restApp({ control, credentialReader }))
+      .get(path).expect(200);
+    expect(result.body).toMatchObject({
+      schema: "casimir.hosted_room_source_credential_status.v1",
+      room_id: ROOM_ID, binding_id: bindingId, active: true,
+      source: { source_id: "source:one", world_id: "minecraft:world-one",
+        domain_adapter: "minecraft.fabric_mod.v1" },
+      credential_included: false, raw_content_included: false,
+    });
+    expect(JSON.stringify(result.body)).not.toContain("token");
+    expect(credentialReader).toHaveBeenCalledWith({ roomId: ROOM_ID,
+      bindingId, ownerProfileId: "profile-room-transport" });
+    expect(control.readSourceBindingForContext).toHaveBeenCalledTimes(2);
+    control.readSourceBindingForContext.mockResolvedValue(null);
+    await request(restApp({ control, credentialReader })).get(path).expect(404);
+    expect(credentialReader).toHaveBeenCalledTimes(1);
+    control.readSourceBindingForContext
+      .mockResolvedValueOnce({ binding_id: bindingId,
+        room_id: ROOM_ID, status: "active", source_id: "source:one",
+        world_id: "minecraft:world-one" } as never)
+      .mockResolvedValueOnce(null);
+    await request(restApp({ control, credentialReader })).get(path).expect(404);
+    expect(credentialReader).toHaveBeenCalledTimes(2);
+  });
+
+  it("requires separate action-read scope for exact companion authority", async () => {
+    const control = controlDouble();
+    const bindingId = "room_source_binding:11111111-1111-4111-8111-111111111111";
+    const environmentBindingId = "environment:exact";
+    control.readSourceBindingForContext.mockResolvedValue({
+      binding_id: bindingId, room_id: ROOM_ID, status: "active",
+      source_id: "source:one", world_id: "minecraft:world-one",
+    } as never);
+    const worldAuthorityReader = vi.fn(async () => ({ authority: {
+      command_authority_id: "authority:one", room_id: ROOM_ID,
+      room_source_binding_id: bindingId,
+      environment_binding_id: environmentBindingId,
+      source_id: "source:one", world_id: "minecraft:world-one",
+    }, memberGrant: { command_authority_id: "authority:one",
+      room_id: ROOM_ID, environment_binding_id: environmentBindingId },
+      memberGrants: [] })) as unknown as NonNullable<
+        Parameters<typeof createHelixSharedLiveRoomRouter>[0]
+      >["readCompanionWorldAuthority"];
+    const path = `/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/sources/${encodeURIComponent(bindingId)}/companion-world-authority/${encodeURIComponent(environmentBindingId)}`;
+    await request(restApp({ control, worldAuthorityReader }))
+      .get(path).expect(403);
+    const allowed = await request(restApp({ control, worldAuthorityReader,
+      authPrincipal: principal([
+        HELIX_SHARED_LIVE_ROOM_SOURCE_MANAGE_SCOPE,
+        HELIX_ENVIRONMENT_ACTION_READ_SCOPE,
+      ]) })).get(path).expect(200);
+    expect(allowed.body).toMatchObject({
+      schema: "casimir.hosted_companion_world_authority.v1",
+      room_id: ROOM_ID, binding_id: bindingId,
+      environment_binding_id: environmentBindingId,
+      available: true, credential_included: false,
+    });
+    expect(worldAuthorityReader).toHaveBeenCalledTimes(1);
+    expect(control.readSourceBindingForContext).toHaveBeenCalledTimes(2);
+    control.readSourceBindingForContext.mockReset()
+      .mockResolvedValueOnce({ binding_id: bindingId,
+        room_id: ROOM_ID, status: "active", source_id: "source:one",
+        world_id: "minecraft:world-one" } as never)
+      .mockResolvedValueOnce(null);
+    await request(restApp({ control, worldAuthorityReader,
+      authPrincipal: principal([
+        HELIX_SHARED_LIVE_ROOM_SOURCE_MANAGE_SCOPE,
+        HELIX_ENVIRONMENT_ACTION_READ_SCOPE,
+      ]) })).get(path).expect(404);
+  });
+
+  it("sets only a finite owner-scoped world-build prerequisite for the exact Fabric source", async () => {
+    const control = controlDouble();
+    const bindingId = "room_source_binding:11111111-1111-4111-8111-111111111111";
+    const environmentBindingId = "environment:exact";
+    const source = { binding_id: bindingId, room_id: ROOM_ID,
+      status: "active", domain_adapter: "minecraft.fabric_mod.v1",
+      source_id: "source:one", world_id: "minecraft:world-one" };
+    control.readSourceBindingForContext.mockResolvedValue(source as never);
+    const expiresAt = new Date(Date.now() + 600_000).toISOString();
+    const worldEnvironmentList = vi.fn(async () => [{
+      environment_binding_id: environmentBindingId,
+      room_source_binding_id: bindingId, room_id: ROOM_ID,
+      source_id: source.source_id, world_id: source.world_id,
+      owner_controls_visible: true,
+    }]) as unknown as NonNullable<Parameters<
+      typeof createHelixSharedLiveRoomRouter>[0]>["listCompanionWorldEnvironments"];
+    const worldAuthorityReader = vi.fn(async () => ({ authority: null,
+      memberGrant: null, memberGrants: [] })) as unknown as NonNullable<
+        Parameters<typeof createHelixSharedLiveRoomRouter>[0]
+      >["readCompanionWorldAuthority"];
+    const worldAuthorityWriter = vi.fn(async () => ({ authority: {
+      command_authority_id: "authority:one", expires_at: expiresAt,
+      room_source_binding_id: bindingId,
+      source_id: source.source_id, world_id: source.world_id,
+      environment_binding_id: environmentBindingId,
+    }, ownerGrant: { command_grant_id: "grant:one",
+      command_authority_id: "authority:one", expires_at: expiresAt },
+    })) as unknown as NonNullable<Parameters<
+      typeof createHelixSharedLiveRoomRouter>[0]>["configureCompanionWorldAuthority"];
+    const path = `/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/sources/${encodeURIComponent(bindingId)}/companion-world-authority/${encodeURIComponent(environmentBindingId)}`;
+    const dependencies = { control, worldEnvironmentList,
+      worldAuthorityReader, worldAuthorityWriter };
+    await request(restApp(dependencies)).post(path)
+      .send({ expires_at: expiresAt }).expect(403);
+    expect(worldAuthorityWriter).not.toHaveBeenCalled();
+    const admitted = await request(restApp({ ...dependencies,
+      authPrincipal: principal([HELIX_SHARED_LIVE_ROOM_SOURCE_MANAGE_SCOPE,
+        HELIX_ENVIRONMENT_ACTION_WRITE_SCOPE]) }))
+      .post(path).send({ expires_at: expiresAt }).expect(200);
+    expect(admitted.body).toMatchObject({ available: true,
+      authority: { command_authority_id: "authority:one" },
+      member_grant: { command_grant_id: "grant:one" },
+      credential_included: false });
+    expect(worldAuthorityWriter).toHaveBeenCalledWith({ roomId: ROOM_ID,
+      ownerProfileId: "profile-room-transport",
+      environmentBindingId, authorityProfile: "world_operator",
+      autonomyMode: "approved_categories",
+      approvedCategories: ["world_build"], expiresAt });
+    control.readSourceBindingForContext.mockResolvedValue({ ...source,
+      world_id: "minecraft:other" } as never);
+    await request(restApp({ ...dependencies,
+      authPrincipal: principal([HELIX_SHARED_LIVE_ROOM_SOURCE_MANAGE_SCOPE,
+        HELIX_ENVIRONMENT_ACTION_WRITE_SCOPE]) }))
+      .post(path).send({ expires_at: expiresAt }).expect(404);
+    expect(worldAuthorityWriter).toHaveBeenCalledTimes(1);
+  });
+
+  it("discovers only the active hosted environment for the owned Fabric source", async () => {
+    const control = controlDouble();
+    const bindingId = "room_source_binding:11111111-1111-4111-8111-111111111111";
+    const source = { binding_id: bindingId, room_id: ROOM_ID,
+      status: "active", domain_adapter: "minecraft.fabric_mod.v1",
+      source_id: "source:one", world_id: "minecraft:world-one" };
+    control.readSourceBindingForContext.mockResolvedValue(source as never);
+    const hosted = {
+      environment_binding_id: "environment_binding:hosted-exact",
+      room_source_binding_id: bindingId, room_id: ROOM_ID,
+      source_id: source.source_id, world_id: source.world_id,
+      owner_controls_visible: true, connection_status: "active",
+    };
+    const worldEnvironmentList = vi.fn(async () => [hosted,
+    { environment_binding_id: "environment_binding:local-other",
+      room_source_binding_id: "room_source_binding:local",
+      room_id: ROOM_ID, source_id: source.source_id,
+      world_id: source.world_id, owner_controls_visible: true,
+      connection_status: "active",
+    }]) as unknown as NonNullable<Parameters<
+      typeof createHelixSharedLiveRoomRouter>[0]>["listCompanionWorldEnvironments"];
+    const path = `/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/sources/${encodeURIComponent(bindingId)}/companion-environment-binding`;
+    const dependencies = { control, worldEnvironmentList };
+    await request(restApp(dependencies)).get(path).expect(403);
+    const scoped = { ...dependencies, authPrincipal: principal([
+      HELIX_SHARED_LIVE_ROOM_SOURCE_MANAGE_SCOPE,
+      HELIX_ENVIRONMENT_ACTION_WRITE_SCOPE]) };
+    const found = await request(restApp(scoped)).get(path).expect(200);
+    expect(found.body).toMatchObject({
+      schema: "casimir.hosted_companion_environment_binding.v1",
+      binding_id: bindingId, source_id: source.source_id,
+      world_id: source.world_id,
+      environment_binding_id: "environment_binding:hosted-exact",
+      credential_included: false, raw_content_included: false,
+    });
+    expect(found.headers["cache-control"]).toBe("no-store");
+    worldEnvironmentList.mockResolvedValueOnce([hosted,
+      { ...hosted, environment_binding_id:
+        "environment_binding:hosted-duplicate" }] as never);
+    await request(restApp(scoped)).get(path).expect(409);
+    control.readSourceBindingForContext.mockResolvedValue({ ...source,
+      world_id: "minecraft:other" } as never);
+    await request(restApp(scoped)).get(path).expect(409);
+  });
+
+  it("reads an exact hosted Minecraft context only through source-owner admission", async () => {
+    const control = controlDouble();
+    const bindingId = "room_source_binding:11111111-1111-4111-8111-111111111111";
+    control.readSourceBindingForContext.mockResolvedValue({ binding_id: bindingId,
+      world_id: "minecraft:fixture-world", status: "active" } as never);
+    const context = { ref: "snapshot:current", summary: "Measured Minecraft state: player at 4, 70, 9",
+      observed_at_ms: Date.parse(NOW), evidence_refs: ["snapshot:current"] };
+    const contextReader = vi.fn(async () => context);
+    const path = `/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/sources/${encodeURIComponent(bindingId)}/context`;
+    const result = await request(restApp({ control, contextReader })).get(path).expect(200);
+    expect(result.body).toMatchObject({
+      schema: "casimir.hosted_room_minecraft_context.v1",
+      room_id: ROOM_ID, binding_id: bindingId,
+      world_id: "minecraft:fixture-world", available: true, context,
+      answer_authority: false, raw_content_included: false,
+    });
+    expect(result.headers["cache-control"]).toBe("no-store");
+    expect(control.readSourceBindingForContext).toHaveBeenCalledTimes(1);
+    expect(control.readSourceBindingForContext).toHaveBeenCalledWith({
+      actor: expect.objectContaining({ profileId: "profile-room-transport" }),
+      roomId: ROOM_ID, bindingId,
+    });
+    expect(contextReader).toHaveBeenCalledWith(expect.objectContaining({
+      roomId: ROOM_ID, bindingId, expectedWorldId: "minecraft:fixture-world",
+      ownerProfileId: "profile-room-transport",
+    }));
+    const live = await request(restApp({ control, contextReader }))
+      .get(`${path}?audience=gpt_live`).expect(200);
+    expect(live.body.requested_audience).toBe("gpt_live");
+    expect(contextReader).toHaveBeenLastCalledWith(expect.objectContaining({
+      roomId: ROOM_ID, bindingId, audience: "gpt_live",
+    }));
+    const codex = await request(restApp({ control, contextReader }))
+      .get(`${path}?audience=paired_codex`).expect(200);
+    expect(codex.body.requested_audience).toBe("paired_codex");
+    expect(contextReader).toHaveBeenLastCalledWith(expect.objectContaining({
+      roomId: ROOM_ID, bindingId, audience: "paired_codex",
+    }));
+    await request(restApp({ control, contextReader }))
+      .get(`${path}?audience=all`).expect(400);
+    await request(restApp({ control, contextReader,
+      authPrincipal: principal([HELIX_SHARED_LIVE_ROOM_READ_SCOPE,
+        HELIX_SHARED_LIVE_ROOM_MANAGE_SCOPE]) })).get(path).expect(403);
+    expect(contextReader).toHaveBeenCalledTimes(3);
+  });
+
+  it("routes context discovery separately from ingress management and retains source scope", async () => {
+    const control = controlDouble();
+    const path = `/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/sources/context-inventory`;
+    const result = await request(restApp({ control })).get(path).expect(200);
+    expect(result.body).toMatchObject({ room_id: ROOM_ID, bindings: [], raw_content_included: false });
+    expect(result.headers["cache-control"]).toBe("no-store");
+    expect(control.listSourceBindingsForContext).toHaveBeenCalledWith({
+      actor: expect.objectContaining({ profileId: "profile-room-transport" }), roomId: ROOM_ID,
+    });
+    expect(control.listSourceBindings).not.toHaveBeenCalled();
+    await request(restApp({ control, authPrincipal: principal([
+      HELIX_SHARED_LIVE_ROOM_READ_SCOPE, HELIX_SHARED_LIVE_ROOM_MANAGE_SCOPE,
+    ]) })).get(path).expect(403);
+    expect(control.listSourceBindingsForContext).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets only the source-scoped owner read pending Fabric sharing assertions", async () => {
+    const control = controlDouble();
+    const bindingId = "room_source_binding:11111111-1111-4111-8111-111111111111";
+    const sourceId = "room-source:fabric";
+    const worldId = "minecraft:fixture-world";
+    control.readSourceBindingForContext.mockResolvedValue({ room_id: ROOM_ID,
+      binding_id: bindingId, source_id: sourceId,
+        world_id: worldId, domain_adapter: "minecraft.fabric_mod.v1",
+        status: "active" } as never);
+    const sourceCandidates = vi.fn(async () => [{ bindingId, roomId: ROOM_ID,
+      ownerProfileId: "profile-room-transport", sourceId, worldId,
+      domainAdapter: "minecraft.fabric_mod.v1" }] as never);
+    const playerReleaseRequests = vi.fn(async () => [{
+      releaseId: "minecraft_player_release:22222222-2222-4222-8222-222222222222",
+      actorRef: "observed_actor:0123456789abcdef01234567",
+      audience: "gpt_live" as const,
+      requestedAt: "2026-11-01T12:00:00Z",
+      reviewUntil: "2026-11-01T12:15:00Z",
+      expiresAt: "2026-11-02T12:00:00Z",
+    }]);
+    const path = `/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/sources/${encodeURIComponent(bindingId)}/player-release-requests`;
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_COMMANDS", "0");
+    try {
+      await request(restApp({ control, sourceCandidates,
+        playerReleaseRequests })).get(path).expect(404);
+      expect(control.readSourceBindingForContext).not.toHaveBeenCalled();
+      vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_COMMANDS", "1");
+      await request(restApp({ control, sourceCandidates,
+        playerReleaseRequests })).get(path).expect(404);
+      vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_ROOM_ID", ROOM_ID);
+      const result = await request(restApp({ control, sourceCandidates,
+        playerReleaseRequests })).get(path).expect(200);
+      expect(result.body).toMatchObject({
+        schema: "helix.minecraft_player_release_review.v1",
+        operation: "room.source.player_release_requests",
+        room_id: ROOM_ID, binding_id: bindingId,
+        requests: [{ actor_ref: "observed_actor:0123456789abcdef01234567",
+          audience: "gpt_live" }], activation_available: false,
+        answer_authority: false, raw_content_included: false,
+      });
+      expect(result.headers["cache-control"]).toBe("no-store");
+      expect(JSON.stringify(result.body)).not.toContain("player_uuid");
+      expect(playerReleaseRequests).toHaveBeenCalledWith(expect.objectContaining({
+        throwOnStoreError: true }));
+      expect(control.listSourceBindings).not.toHaveBeenCalled();
+      expect(control.readSourceBindingForContext).toHaveBeenCalledWith({
+        actor: expect.objectContaining({ profileId: "profile-room-transport" }),
+        roomId: ROOM_ID, bindingId,
+      });
+      await request(restApp({ control, sourceCandidates,
+        playerReleaseRequests, authPrincipal: principal([
+          HELIX_SHARED_LIVE_ROOM_READ_SCOPE,
+          HELIX_SHARED_LIVE_ROOM_MANAGE_SCOPE,
+        ]) })).get(path).expect(403);
+      expect(playerReleaseRequests).toHaveBeenCalledTimes(1);
+      await request(restApp({ control, sourceCandidates,
+        playerReleaseRequests })).get(path.replace(
+          encodeURIComponent(bindingId),
+          encodeURIComponent("room_source_binding:other"))).expect(404);
+      expect(playerReleaseRequests).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("returns only a current exact-audience release receipt to the source owner", async () => {
+    const control = controlDouble();
+    const bindingId = "room_source_binding:11111111-1111-4111-8111-111111111111";
+    const sourceId = "room-source:fabric";
+    const worldId = "minecraft:fixture-world";
+    const actorRef = "observed_actor:0123456789abcdef01234567";
+    control.readSourceBindingForContext.mockResolvedValue({ room_id: ROOM_ID,
+      binding_id: bindingId, source_id: sourceId,
+        world_id: worldId, domain_adapter: "minecraft.fabric_mod.v1",
+        status: "active" } as never);
+    const sourceCandidates = vi.fn(async () => [{ bindingId, roomId: ROOM_ID,
+      ownerProfileId: "profile-room-transport", sourceId, worldId,
+      domainAdapter: "minecraft.fabric_mod.v1" }] as never);
+    const expiresAtMs = Date.now() + 60_000;
+    const playerReleaseReader = vi.fn(async () => ({
+      releaseId: "minecraft_player_release:22222222-2222-4222-8222-222222222222", expiresAtMs,
+    }));
+    const path = `/api/v1/rooms/${encodeURIComponent(ROOM_ID)}/sources/${encodeURIComponent(bindingId)}/player-release-current?actor_ref=${actorRef}&audience=paired_codex`;
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_COMMANDS", "1");
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_ROOM_ID", ROOM_ID);
+    try {
+      const result = await request(restApp({ control, sourceCandidates,
+        playerReleaseReader })).get(path).expect(200);
+      expect(result.body).toMatchObject({
+        schema: "helix.minecraft_player_release_current.v1",
+        room_id: ROOM_ID, binding_id: bindingId, actor_ref: actorRef,
+        audience: "paired_codex", available: true,
+        release: { release_id: "minecraft_player_release:22222222-2222-4222-8222-222222222222",
+          expires_at: new Date(expiresAtMs).toISOString() },
+        answer_authority: false, raw_content_included: false,
+      });
+      expect(result.headers["cache-control"]).toBe("no-store");
+      expect(playerReleaseReader).toHaveBeenCalledWith(expect.objectContaining({
+        actorRef, audience: "paired_codex",
+      }));
+      expect(control.listSourceBindings).not.toHaveBeenCalled();
+      await request(restApp({ control, sourceCandidates,
+        playerReleaseReader, authPrincipal: principal([
+          HELIX_SHARED_LIVE_ROOM_READ_SCOPE,
+          HELIX_SHARED_LIVE_ROOM_MANAGE_SCOPE,
+        ]) })).get(path).expect(403);
+      await request(restApp({ control, sourceCandidates,
+        playerReleaseReader })).get(path.replace(actorRef,
+          "observed_actor:wrong")).expect(400);
+      expect(playerReleaseReader).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it("binds the exact owner run and claims chat without exposing chat identity", async () => {
@@ -813,6 +1368,8 @@ describe("Shared Live Room MCP facade", () => {
       "helix_room_unbind_chat",
       "helix_room_unbind_run",
       "helix_run_cancel",
+      "helix_run_context_import",
+      "helix_run_context_read",
       "helix_run_continue",
       "helix_run_evidence_reenter",
       "helix_run_fetch_evidence",

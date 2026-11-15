@@ -82,6 +82,10 @@ describe("bounded Responses action actor", () => {
       (s: VerifiedHelixEnvironmentActionChoiceSource) => { s.context.goal_revision++; },
       (s: VerifiedHelixEnvironmentActionChoiceSource) => { s.candidates[0].plan_hash = h("f"); },
       (s: VerifiedHelixEnvironmentActionChoiceSource) => { s.context.current_unit = 113; },
+      (s: VerifiedHelixEnvironmentActionChoiceSource) => {
+        s.observation_summary = JSON.stringify({ native_navigation_reaction: {
+          node_id: "navigate:one", local_reaction_code: "navigation_safety_stop" } });
+      },
       (s: VerifiedHelixEnvironmentActionChoiceSource) => { s.context.interruption_pending = true; },
     ]) {
       let reads = 0;

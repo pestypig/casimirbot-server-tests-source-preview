@@ -86,10 +86,9 @@ describe('HMI live browse receipt through developer MCP',()=>{
     expect(latest).not.toHaveBeenCalled();
   });
 
-  it.each(['public','attenuated','device'])('omits the tool on %s surfaces',async mode=>{
+  it.each(['attenuated','device'])('omits the tool on %s surfaces',async mode=>{
     const actor=principal();
-    if(mode==='public')actor.accountType='user';
-    if(mode==='public'||mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
+    if(mode==='attenuated')actor.accountContext.account_policy=HELIX_USER_ACCOUNT_POLICY;
     const latest=vi.fn(async()=>sdoContinuum);
     await withMcp(actor,latest,async client=>{
       expect((await client.listTools()).tools.some(item=>item.name===TOOL)).toBe(false);

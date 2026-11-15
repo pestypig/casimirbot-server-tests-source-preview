@@ -13,7 +13,7 @@ const access: PrivateDirectoryAccess = {
 const fixture = (): Parameters<typeof decidePrivatePackageOperation>[0] => {
   const pkg = readBuiltinEnvironmentConnectorPackage(PRIVATE_CLOCK_PACKAGE_ID)!;
   return {
-    access: { ...access }, now: new Date("2026-09-26T12:00:00Z"),
+    access: { ...access }, now: new Date("2026-10-21T12:00:00Z"),
     host: { platform: "win32", nodeMajor: 22 }, operation: "list" as PackagePolicyOperation,
     record: {
       package_version_id: pkg.packageVersionId, publisher_id: pkg.publisherId,
@@ -53,7 +53,7 @@ describe("private G1.6A package release policy", () => {
     expect(decidePrivatePackageOperation(input)).toMatchObject({ allowed: false, reason: "private_directory_access_denied" });
   });
 
-  it.each(["invalid", "2026-09-25T23:59:59.999Z", PRIVATE_DIRECTORY_EXPIRES_AT, "2026-10-02T00:00:00Z"])(
+  it.each(["invalid", "2026-10-20T21:10:16.999Z", PRIVATE_DIRECTORY_EXPIRES_AT, "2026-10-28T00:00:00Z"])(
     "fails closed for invalid, premature or expired policy time %s", (date) => {
       expect(decidePrivatePackageOperation({ ...fixture(), now: new Date(date) })).toMatchObject({
         allowed: false, reason: "package_policy_unavailable",

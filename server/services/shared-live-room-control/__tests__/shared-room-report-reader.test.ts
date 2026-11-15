@@ -49,7 +49,15 @@ it("lets an independently authenticated read-only guest list metadata and inspec
   expect(f.capture).toHaveBeenCalledWith({ accountProfileId: "owner" }, f.roomId, f.capture.mock.calls[0][2]);
 });
 
-it.each(["nonmember", "away", "left", "owner-away", "closed", "scope", "expired-token", "user", "locked"])("denies %s without returning report text", async kind => {
+it("lets an opted-in ordinary room member read only the approved report", async () => {
+  const f = await fixture();
+  f.guest.accountContext.account_policy!.account_type = "user";
+  expect(await f.reader.inspect(f.guest, f.body)).toMatchObject({
+    result_text: f.report.result_text, answer_authority: false,
+  });
+});
+
+it.each(["nonmember", "away", "left", "owner-away", "closed", "scope", "expired-token", "no-room-policy", "locked"])("denies %s without returning report text", async kind => {
   const f = await fixture();
   if (kind === "nonmember") f.guest.accountProfileId = "stranger";
   if (kind === "away" || kind === "left") await f.pool.query("UPDATE helix_shared_realtime_room_members SET presence=$1 WHERE profile_id='guest'", [kind]);
@@ -57,7 +65,7 @@ it.each(["nonmember", "away", "left", "owner-away", "closed", "scope", "expired-
   if (kind === "closed") await f.pool.query("UPDATE helix_shared_realtime_rooms SET status='closed'");
   if (kind === "scope") f.guest.scopes.clear();
   if (kind === "expired-token") f.guest.tokenExpiresAt = new Date(f.clock.value - 1).toISOString();
-  if (kind === "user") f.guest.accountContext.account_policy!.account_type = "user";
+  if (kind === "no-room-policy") f.guest.accountContext.account_policy!.feature_flags = [];
   if (kind === "locked") f.guest.accountContext.account_policy!.locked_features.push("shared_realtime_rooms");
   await expect(f.reader.inspect(f.guest, f.body)).rejects.toMatchObject({ code: "room_forbidden" });
 });

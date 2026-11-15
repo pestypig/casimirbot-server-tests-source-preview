@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { HelixReasoningTaskBindingStore } from "../reasoning-task-binding-store";
+import { assertSetupContractChatAvailable } from "../setup-contract-pairing-authorization";
 import { acceptPairingLedgerRow, createPairingLedgerRow, pairingApprovalSchema, revokePairingLedgerRow } from "../pairing-ledger-contract";
 import type { HelixLocalSupervisorPresence } from "@shared/helix-local-supervisor-coordination";
 
@@ -40,8 +41,51 @@ describe("durable runtime binding preflight", () => {
     expect(h.readAccepted).toHaveBeenCalledTimes(3);
     expect(() => h.store.inspect({ profileRef: destination.profileId, bindingId: binding.reasoning_binding_id }))
       .toThrow("reasoning_binding_durable_preflight_required");
+    expect(() => h.store.inspectCurrent({ profileRef: destination.profileId,
+      helixConversationId: "fixture-chat" })).toThrow("reasoning_binding_durable_preflight_required");
+    expect(h.store.inspectChatOccupancy({ profileRef: destination.profileId,
+      helixConversationId: "fixture-chat", taskId: destination.taskId })).toEqual({ status: "active",
+      provider_thread_ref_hash: binding.provider_thread_ref_hash });
+    expect(h.store.inspectChatOccupancy({ profileRef: "fixture-other-owner",
+      helixConversationId: "fixture-chat", taskId: destination.taskId })).toBeNull();
+    const occupancy = h.store.inspectChatOccupancy({ profileRef: destination.profileId,
+      helixConversationId: "fixture-chat", taskId: destination.taskId });
+    expect(() => assertSetupContractChatAvailable({ taskId: destination.taskId,
+      binding: occupancy })).not.toThrow();
+    expect(() => assertSetupContractChatAvailable({ taskId: "fixture-other-task",
+      binding: occupancy })).toThrow("setup_contract_chat_in_use");
     h.revoke();
     await expect(h.store.withAcceptedPairing(h.input, () => h.store.dispatch(request))).rejects.toThrow("pairing_revoked");
+    h.expire();
+    const expiredOccupancy = h.store.inspectChatOccupancy({ profileRef: destination.profileId,
+      helixConversationId: "fixture-chat", taskId: "fixture-other-task" });
+    expect(expiredOccupancy).toBeNull();
+    expect(() => assertSetupContractChatAvailable({ taskId: "fixture-other-task",
+      binding: expiredOccupancy })).not.toThrow();
+  });
+
+  it("does not hide an older live chat collision behind a newer binding", async () => {
+    const h = fixture();
+    const first = await h.store.withAcceptedPairing(h.input, value => value);
+    const laterDestination = { ...destination, taskId: "fixture-later-task" };
+    const laterRow = acceptPairingLedgerRow(createPairingLedgerRow({
+      id: "fixture-pairing-later", requestDigest: "c".repeat(64),
+      acceptanceSecretDigest: "d".repeat(64), consentReceiptId: "fixture-later-consent",
+      approval: pairingApprovalSchema.parse({ destination: laterDestination, chatId: "fixture-chat",
+        environment: null, scope: "exact_chat_steering", policyRevision: 1 }),
+    }, start), laterDestination, start);
+    const later = await h.store.withAcceptedPairing({ destination: laterDestination,
+      clientSessionRef: "fixture-later-session", readAccepted: async () => laterRow }, value => value);
+    expect(later.binding_epoch).toBeGreaterThan(first.binding_epoch);
+    const occupancy = () => h.store.inspectChatOccupancy({ profileRef: destination.profileId,
+      helixConversationId: "fixture-chat", taskId: laterDestination.taskId });
+    expect(occupancy()?.provider_thread_ref_hash).toBe(first.provider_thread_ref_hash);
+    expect(() => assertSetupContractChatAvailable({ taskId: laterDestination.taskId,
+      binding: occupancy() })).toThrow("setup_contract_chat_in_use");
+    h.store.applyDurableRevocation({ profileRef: destination.profileId,
+      bindingId: later.reasoning_binding_id }, revokePairingLedgerRow(laterRow,
+      destination.profileId, start));
+    expect(occupancy()?.provider_thread_ref_hash).toBe(first.provider_thread_ref_hash);
   });
 
   it("admits accepted MCP polling without claiming checkpoints, and still requires fresh exact-task presence", async () => {

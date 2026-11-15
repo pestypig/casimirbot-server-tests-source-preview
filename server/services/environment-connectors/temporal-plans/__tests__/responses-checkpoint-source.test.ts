@@ -93,11 +93,40 @@ describe("protected Responses checkpoint source loader", () => {
     const before = summarizeResponsesCheckpointPerception(clear);
     const after = summarizeResponsesCheckpointPerception(blocked);
     expect(after).not.toBe(before);
-    expect(JSON.parse(after)).toMatchObject({ safe_movement_candidate_count: 3,
-      movement_options: [{ relative_direction: "forward", feet_clear: true,
-        head_clear: false, safe_candidate: false }] });
+    expect(JSON.parse(after).safe_movement_candidate_count).toBe(3);
+    expect(JSON.parse(after).movement_options[0]).toMatchObject({
+      relative_direction: "forward", feet_clear: true,
+      head_clear: false, safe_candidate: false });
     expect(after.length).toBeLessThanOrEqual(2_000);
     expect(after).not.toMatch(/private block text|private player text|private NBT/);
+  });
+
+  it("offers a verified local reaction only after a newer perception and withholds delivery races", async () => {
+    const f = fixture();
+    const reaction = { node_id: "navigate:one", local_reaction_code: "navigation_collision_jump",
+      horizontal_collision: true, no_progress_ticks: 2 };
+    f.dependencies.resolvePerception.mockResolvedValue({ ...context(), evidence: {
+      observation: { ...context().evidence.observation, observed_at: "2026-10-18T12:00:01Z" },
+    } } as never);
+    f.dependencies.readSuccessor.mockResolvedValue({ ...successor(),
+      native_navigation_reaction: { status: "verified", reaction },
+      native_navigation_reaction_observed_at: "2026-10-18T12:00:00Z",
+      native_navigation_reaction_world_tick: 111 } as never);
+    expect(JSON.parse((await f.load())!.observation_summary)).toMatchObject({
+      native_navigation_reaction: reaction,
+    });
+    f.dependencies.resolvePerception.mockResolvedValue({ ...context(), evidence: {
+      observation: { ...context().evidence.observation, observed_at: "2026-10-18T11:59:59Z" },
+    } } as never);
+    expect(await f.load()).toBeNull();
+    f.dependencies.resolvePerception.mockResolvedValue({ ...context(), evidence: {
+      observation: { ...context().evidence.observation, observed_at: "2026-10-18T12:00:01Z",
+        result: { ...snapshot, game_tick: 110 } },
+    } } as never);
+    expect(await f.load()).toBeNull();
+    f.dependencies.readSuccessor.mockResolvedValue({ ...successor(),
+      native_navigation_reaction: { status: "unsettled" } } as never);
+    expect(await f.load()).toBeNull();
   });
 
   it("uses completed milliseconds from the native fractional monotonic clock", async () => {

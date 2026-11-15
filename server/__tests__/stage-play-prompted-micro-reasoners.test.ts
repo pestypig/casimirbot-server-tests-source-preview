@@ -259,7 +259,16 @@ describe("prompted stage-play micro-reasoners", () => {
     });
   });
 
-  it("keeps MicroDeck product roles independent when helper roles fail", async () => {
+  it.each([
+    [undefined, "docs_chunk"],
+    ["docs_chunk", "docs_chunk"],
+    ["docs_hover", "docs_hover"],
+    ["docs_selection", "docs_selection"],
+    ["docs_viewer_inline", "docs_chunk"],
+    ["docs_viewer.inline_translation", "docs_chunk"],
+    ["audio_chunk", "docs_chunk"],
+    ["unrecognized_target", "docs_chunk"],
+  ])("keeps MicroDeck product roles independent and bounds document target %s to %s", async (projectionTarget, expectedTarget) => {
     const calls: string[] = [];
     const executor: StagePlayPromptedMicroReasonerExecutor = async (input) => {
       calls.push(input.role);
@@ -312,7 +321,11 @@ describe("prompted stage-play micro-reasoners", () => {
         sourceId: "document_markdown:docs/test.md",
         sourceKind: "document_markdown",
         summary: {
-          text: "Final answer",
+          text: JSON.stringify({
+            schema: "stage_play.document_markdown_visible_units.v1",
+            projection_target: projectionTarget,
+            units: [{ unit_id: "u0001", source_markdown: "Final answer", translatable: true }],
+          }),
           preview: "Final answer",
         },
         sourceRefs: {
@@ -382,6 +395,7 @@ describe("prompted stage-play micro-reasoners", () => {
       context_role: "micro_reasoner_evidence",
       outputPreview: expect.stringContaining("\"schema\":\"stage_play_document_inline_translation_output/v1\""),
     });
+    expect(JSON.parse(composer!.outputPreview).projectionTarget).toBe(expectedTarget);
     expect(validateStagePlayMicroReasonerRunV1(composer)).toEqual([]);
     expect(result.packet.microReasonerRunRefs).toContain(composer?.runId);
     expect(result.packet.answer_authority).toBe(false);

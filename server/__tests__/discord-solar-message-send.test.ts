@@ -14,6 +14,33 @@ const input = {
 };
 
 describe("Discord solar message delivery", () => {
+  it("attaches a stitched reel with source and window attribution", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ id: "1328463342570045552" }), { status: 200 }));
+    const reel = {
+      windowStartUtc: "2026-10-09T12:00:00.000Z", windowEndUtc: "2026-10-10T12:00:00.000Z",
+      status: "ready" as const, selectedEvents: 1, bytes: Buffer.from("mp4-bytes"),
+      record: { reelId: "a".repeat(64), windowStartUtc: "2026-10-09T12:00:00.000Z",
+        windowEndUtc: "2026-10-10T12:00:00.000Z", renderedAtUtc: "2026-10-10T12:02:00.000Z",
+        outputSha256: "b".repeat(64), outputBytes: 9, durationSeconds: 4, recipe: "test",
+        sources: [{ ivorn: "ivo://hek/one", groupedIvorns: ["ivo://hek/one"], eventType: "FL",
+          eventStart: "2026-10-10T10:00:00Z", movieUrl: "https://sdowww.lmsal.com/sdomedia/ssw/test.mp4",
+          sourceSha256: "c".repeat(64), sourceBytes: 100,
+          clipStartSeconds: 0, clipSeconds: 3 }], unavailableSources: [] },
+    };
+    expect(await postDiscordSolarUpdate({ ...input, reel, fetchImpl })).toEqual({
+      delivered: true, messageId: "1328463342570045552",
+    });
+    const request = fetchImpl.mock.calls[0][1] as RequestInit;
+    expect(request.body).toBeInstanceOf(FormData);
+    const form = request.body as FormData;
+    const payload = JSON.parse(String(form.get("payload_json")));
+    expect(payload.content).toContain("1 HEK reports");
+    expect(payload.content).toContain("NASA/SDO");
+    expect(payload.attachments[0].filename).toBe("solar-event-highlights.mp4");
+    expect(payload.attachments[1].filename).toBe("solar-event-sources.json");
+    expect((form.get("files[0]") as File).size).toBe(9);
+    expect(JSON.parse(await (form.get("files[1]") as File).text()).sources[0].ivorn).toBe("ivo://hek/one");
+  });
   it("retries a lost response with the same enforced nonce", async () => {
     const fetchImpl = vi.fn()
       .mockRejectedValueOnce(new Error("response lost"))

@@ -13,11 +13,11 @@ const identity={bundleId:'solar-magnetic-bundle:'+'a'.repeat(64),
 const owner=(profileId:string)=>({accountProfileId:profileId,
   tenantId:'desktop:'+createHash('sha256').update(profileId).digest('hex').slice(0,24)});
 function setup(accountType:'developer'|'user'='developer',profileId='profile-one',sessionId='session-one',
-  readRetainedBundle?:(owner:ReturnType<typeof owner>,bundleId:string)=>Promise<any>){
+  readRetainedBundle?:(owner:ReturnType<typeof owner>,bundleId:string)=>Promise<any>,authMode='web_auth'){
   const service=new MagneticGlobePresentationService();
   const app=express();app.use(express.json());
   app.use('/presentation',createSolarMagneticPresentationRouter({service,getSession:async()=>({
-    session_id:sessionId,profile:{profile_id:profileId},account_policy:{account_type:accountType},
+    session_id:sessionId,profile:{profile_id:profileId,auth_mode:authMode},account_policy:{account_type:accountType},
   }) as any,...(readRetainedBundle?{readRetainedBundle}:{})}));
   return {app,service};
 }
@@ -46,9 +46,12 @@ describe('signed renderer magnetic presentation bridge',()=>{
     expect(rejected.body.request).toMatchObject({state:'rejected',
       reason:'client_reported_renderer_unavailable',observed:null});
   });
-  it('rejects user accounts and cross-origin writes before presence can be registered',async()=>{
+  it('admits user owners but rejects guests and cross-origin writes',async()=>{
     const user=setup('user');
     expect((await request(user.app).post('/presentation/presence').set(sameOrigin)
+      .send({viewInstanceId,revision:0})).status).toBe(200);
+    const guest=setup('user','guest-profile','guest-session',undefined,'guest');
+    expect((await request(guest.app).post('/presentation/presence').set(sameOrigin)
       .send({viewInstanceId,revision:0})).status).toBe(403);
     const developer=setup();
     const outside=await request(developer.app).post('/presentation/presence')

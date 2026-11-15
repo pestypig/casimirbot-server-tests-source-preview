@@ -1,7 +1,15 @@
 import crypto from "node:crypto";
+import path from "node:path";
 import express, { type Request } from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { minecraftPlayerReleaseProofMessage } from
+  "../../../shared-live-room-control/minecraft-player-release-proof";
+
+const playerCertificateRoots = vi.hoisted(() => ({ keys: [] as string[] }));
+vi.mock("../../../shared-live-room-control/minecraft-profile-certificate-keys", () => ({
+  readMojangPlayerCertificateKeys: async () => playerCertificateRoots.keys,
+}));
 import manifestFixture from "../../../../../fixtures/environment-source/minecraft/plugin-manifest.mvp.json";
 import { HELIX_DEVELOPER_ACCOUNT_POLICY, HELIX_USER_ACCOUNT_POLICY } from "@shared/helix-account-session";
 import {
@@ -13,8 +21,11 @@ import {
   HELIX_MINECRAFT_INVENTORY_CHECK_CAPABILITY,
 } from "@shared/helix-environment-connector";
 import type { HelixEnvironmentAdapterAdmissionProjection } from "@shared/helix-environment-adapter-profile";
+import { HELIX_MINECRAFT_PLAYER_RELEASE_INTENT_SCHEMA } from
+  "@shared/helix-minecraft-player-release-intent";
 import { accountSessionRouter } from "../../../../routes/account-session";
 import { sharedRealtimeRoomRouter } from "../../../../routes/agi.realtime-room/index";
+import { sharedRealtimeRoomConnectorPairingRouter } from "../../../../routes/agi.realtime-room/connector-pairing-routes";
 import {
   sharedRealtimeRoomSourceCredentialClaimRouter,
   sharedRealtimeRoomSourceLinkRouter,
@@ -38,13 +49,59 @@ import {
   projectRoomSourceRequestId,
 } from "../../../situation-room/room-source-ingress-security";
 import { resetWorldEventIngestState } from "../../../situation-room/world-event-ingest";
+import { getLatestEnvironmentStateSnapshot } from
+  "../../../situation-room/environment-state-snapshot-window";
 import { readLatestBoundRoomSourceCandidate } from "../../workstation-tool-gateway/bound-room-evidence";
+import { projectProtectedRoomSnapshotForContext,
+  projectProtectedRoomSnapshotsForContext } from
+  "../../realtime-session/protected-room-snapshot-projection";
+import { readProtectedRoomVoiceContext } from
+  "../../realtime-session/protected-room-voice-context";
+import {
+  admitRealtimeSession,
+  resetRealtimeSessionRegistryForTests,
+  updateAdmittedRealtimeSession,
+} from "../../realtime-session/session-registry";
+import {
+  resetRealtimeStagePlaySidebandForTests,
+  setRealtimeStagePlaySidebandConnectorForTests,
+  startRealtimeStagePlaySideband,
+} from "../../realtime-session/sideband-context-sync";
+import { publishProtectedRoomContextInvalidation } from
+  "../../realtime-session/protected-room-context-invalidation";
+import { buildRealtimeTranscriptObservation } from
+  "../../realtime-session/route-boundary";
+import { bridgeRealtimeTranscriptToStagePlay } from
+  "../../live-source/realtime-stage-play-handoff";
+import { materializeRealtimeConversationContext } from
+  "../../agent-providers/realtime-conversation-context";
+import {
+  bindSharedRealtimeRoomTransport,
+  markSharedRealtimeRoomTransportActive,
+  reserveSharedRealtimeRoomRuntime,
+  resetSharedRealtimeRoomRuntimeRegistryForTests,
+  stopSharedRealtimeRoomRuntime,
+} from "../runtime-registry";
 import { resetSharedRealtimeRoomStore } from "../room-store";
 import { resetRoomSourceIngressStoreForTest } from "../source-link-store";
 import {
   getSharedLiveRoomBindingStore,
   getSharedLiveRoomControlService,
 } from "../../../shared-live-room-control/default-service";
+import { listDurableHostedRoomSnapshots } from
+  "../../../shared-live-room-control/durable-hosted-room-snapshots";
+import { readHostedRoomMinecraftContext } from
+  "../../../shared-live-room-control/hosted-room-minecraft-context";
+import { listReleasedMinecraftPlayerRefs } from
+  "../../../shared-live-room-control/room-minecraft-player-releases";
+import { configurePrivateSourceIngressGrantReader } from
+  "../../../shared-live-room-control/service";
+import { reviewedIntegratedWorldId } from
+  "../../../shared-live-room-control/private-source-ingress-grant";
+import { createConnectorBootstrapPairing } from
+  "../../../environment-connectors/pairing/bootstrap-service";
+import { redeemConnectorBootstrapPairing } from
+  "../../../environment-connectors/pairing/bootstrap-service";
 import {
   listActiveEnvironmentConnectorBindings,
 } from "../../../environment-connectors/bindings";
@@ -58,6 +115,9 @@ import {
 } from "../../../environment-connectors/probe";
 
 type SignedHeaders = Record<string, string>;
+const reviewedWorldDirectory = (folder: string,
+  gameDirectory = "C:\\Minecraft") =>
+  path.win32.join(gameDirectory, "saves", folder);
 const SAME_ORIGIN_HEADERS = {
   Host: "casimirbot.test",
   Origin: "http://casimirbot.test",
@@ -92,6 +152,7 @@ const createApp = (input?: {
     }),
   );
   app.use("/api/agi", sharedRealtimeRoomRouter);
+  app.use("/api/agi", sharedRealtimeRoomConnectorPairingRouter);
   app.use("/api/agi/environment", environmentSourceRouter);
   app.use("/api/room-ingress", roomSourceIngressRouter);
   return app;
@@ -236,6 +297,9 @@ describe("Shared Realtime room source ingress", () => {
         "/api/room-ingress/v1/bindings/room_source_binding:abc/heartbeat",
       ),
     ).toBe(true);
+    expect(isPublicRoomSourceIngressPath(
+      "/api/room-ingress/v1/bindings/room_source_binding:abc/player-release",
+    )).toBe(true);
     expect(
       isPublicRoomSourceIngressPath(
         "/api/agi/realtime/rooms/a/source-bindings",
@@ -264,8 +328,523 @@ describe("Shared Realtime room source ingress", () => {
   });
 
   afterEach(() => {
+    playerCertificateRoots.keys = [];
+    configurePrivateSourceIngressGrantReader(null);
+    resetRealtimeStagePlaySidebandForTests();
+    resetRealtimeSessionRegistryForTests();
+    resetSharedRealtimeRoomRuntimeRegistryForTests();
     vi.unstubAllEnvs();
   });
+
+  it("limits personal source review to read-only Fabric pairing status", async () => {
+    const app = createApp();
+    const profileId = "profile:personal-source-review-owner";
+    const owner = await signIn(app, profileId, "Personal source owner", "user");
+    await owner.post("/api/account/session/experimental-rooms")
+      .send({ enabled: true }).expect(200);
+    const roomId = await createRoom(owner, "Personal reviewed source room");
+    const createPairing = (adapter: string, key: string) =>
+      createConnectorBootstrapPairing({
+        roomId, ownerProfileId: profileId, purpose: "create",
+        domainAdapter: adapter, sourceLabel: key, idempotencyKey: key,
+      });
+    const source = await createPairing(
+      "minecraft.fabric_mod.v1", "personal-read-only-fabric");
+    await createPairing("minecraft.paper_plugin.v1", "personal-other-adapter");
+    const command = await createPairing(
+      "minecraft.fabric_mod.v1", "personal-command-record");
+    await getPool().query(
+      "UPDATE helix_connector_pairing_codes SET command_credential_requested = true WHERE pairing_id = $1",
+      [command.pairing.pairing_id],
+    );
+    configurePrivateSourceIngressGrantReader(async (input) =>
+      input.profileRef === profileId && input.roomRef === roomId
+        ? { expiresAtMs: Date.now() + 20 * 60_000,
+          worldFolder: "Fixture_World - Example Test Save",
+          worldDirectory: reviewedWorldDirectory(
+            "Fixture_World - Example Test Save") } : null);
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("HELIX_PUBLIC_ROOM_SOURCE_INGRESS", "0");
+
+    const listed = await owner.get(
+      `/api/agi/realtime/rooms/${encodeURIComponent(roomId)}/connector-pairings`,
+    ).set(SAME_ORIGIN_HEADERS).expect(200);
+    expect(listed.body.pairings.map((pairing: { pairing_id: string }) =>
+      pairing.pairing_id)).toEqual([source.pairing.pairing_id]);
+
+    const staged = await owner.post(
+      `/api/agi/realtime/rooms/${encodeURIComponent(roomId)}/connector-pairings`,
+    ).set(SAME_ORIGIN_HEADERS).set("Idempotency-Key", "reviewed-http-fabric")
+      .send({ purpose: "create", world_id: "minecraft:reviewed-http-world",
+        domain_adapter: "minecraft.fabric_mod.v1",
+        source_label: "Reviewed HTTP Fabric sensor",
+        credential_ttl_ms: 5 * 60_000 })
+      .expect(201);
+    const marker = await getPool().query<{ requires_current_source_review: boolean }>(
+      `SELECT requires_current_source_review FROM helix_connector_pairing_codes
+       WHERE pairing_id = $1`, [staged.body.pairing.pairing_id]);
+    expect(marker.rows[0]?.requires_current_source_review).toBe(true);
+    await owner.post(
+      `/api/agi/realtime/rooms/${encodeURIComponent(roomId)}/connector-pairings`,
+    ).set(SAME_ORIGIN_HEADERS).set("Idempotency-Key", "reviewed-http-command")
+      .send({ purpose: "rotate", binding_id: source.pairing.binding_id,
+        domain_adapter: "minecraft.fabric_mod.v1",
+        command_credential_requested: true })
+      .expect(403);
+    configurePrivateSourceIngressGrantReader(null);
+    await expect(redeemConnectorBootstrapPairing({
+      pairingCode: staged.body.pairing_code,
+      redemptionNonce: crypto.randomBytes(32).toString("base64url"),
+      domainAdapter: "minecraft.fabric_mod.v1",
+      connectorKind: "minecraft.fabric_mod.v1",
+      connectorVersion: "0.1.0",
+      pairingEndpoint: "http://localhost:1522/api/environment-connectors/v1/pairing/redeem",
+    })).rejects.toMatchObject({ code: "connector_pairing_forbidden" });
+  });
+
+  it("admits live Fabric sensing only while its exact personal review is current", async () => {
+    const app = createApp();
+    const profileId = "profile:reviewed-live-fabric-owner";
+    const owner = await signIn(app, profileId, "Reviewed Fabric owner", "user");
+    const guest = await signIn(app,
+      "profile:reviewed-live-fabric-guest", "Reviewed Fabric guest");
+    await owner.post("/api/account/session/experimental-rooms")
+      .send({ enabled: true }).expect(200);
+    const roomId = await createRoom(owner, "Reviewed Fabric room");
+    const created = await createBinding(owner, roomId, {
+      world_id: reviewedIntegratedWorldId(reviewedWorldDirectory(
+        "Fixture_World - Example Test Save")),
+      domain_adapter: "minecraft.fabric_mod.v1",
+      source_label: "Reviewed integrated world sensor",
+    });
+    const invitation = await owner.post(
+      `/api/agi/realtime/rooms/${encodeURIComponent(roomId)}/invites`)
+      .expect(201);
+    await guest.post("/api/agi/realtime/rooms/join")
+      .send({ invite_code: invitation.body.invite_code }).expect(200);
+    await getPool().query(
+      `UPDATE helix_accounts SET provider = 'auth0', updated_at = now()
+        WHERE profile_id = $1`, [profileId]);
+    await getPool().query(
+      `UPDATE helix_account_sessions SET expires_at = now() + interval '1 hour'
+        WHERE profile_id = $1 AND status = 'active'`, [profileId]);
+    const nextHeaders = ingressHeaderFactory(created.token);
+    let reviewCurrent = true;
+    let reviewedFolder = "Fixture_World - Example Test Save";
+    let reviewedGameDirectory = "C:\\Minecraft";
+    configurePrivateSourceIngressGrantReader(async (input) =>
+      reviewCurrent && input.profileRef === profileId && input.roomRef === roomId &&
+      input.mcpClientRef === null ? { expiresAtMs: Date.now() + 60_000,
+        worldFolder: reviewedFolder,
+        worldDirectory: reviewedWorldDirectory(reviewedFolder,
+          reviewedGameDirectory) } : null);
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("HELIX_PUBLIC_ROOM_SOURCE_INGRESS", "0");
+
+    await request(app).get(sourcePath(created.binding.binding_id, "status"))
+      .set(nextHeaders("")).expect(200);
+    const manifest = JSON.stringify({
+      ...manifestFixture,
+      manifest_id: `manifest:${created.binding.source_id}:reviewed-fabric`,
+      source_id: created.binding.source_id,
+      room_id: created.binding.room_id,
+      domain_adapter: created.binding.domain_adapter,
+      created_at: new Date().toISOString(),
+    });
+    await request(app).post(sourcePath(created.binding.binding_id, "manifest"))
+      .set(nextHeaders(manifest)).send(manifest).expect(200);
+    const heartbeat = JSON.stringify({
+      schema: "helix.environment_source_heartbeat.v1",
+      heartbeat_id: `heartbeat:${crypto.randomUUID()}`,
+      source_id: created.binding.source_id,
+      room_id: created.binding.room_id,
+      domain: "minecraft",
+      domain_adapter: created.binding.domain_adapter,
+      status: "active",
+      evidence_refs: [],
+      assistant_answer: false,
+      raw_content_included: false,
+      created_at: new Date().toISOString(),
+    });
+    const accepted = await request(app)
+      .post(sourcePath(created.binding.binding_id, "heartbeat"))
+      .set(nextHeaders(heartbeat)).send(heartbeat).expect(200);
+    expect(accepted.body).toMatchObject({ ok: true, accepted: true });
+
+    const playerId = "e6b8e983-b138-3202-9413-336c164cfec8";
+    const observedAt = new Date().toISOString();
+    const snapshotEvent = (actorId: string, actorLabel: string,
+      stableActorId: string, x: number) => ({
+      schema: "helix.world_event.v1",
+      event_type: "environment_state_snapshot", ts: observedAt,
+      room_id: roomId, source_id: created.binding.source_id,
+      world_id: created.binding.world_id,
+      actor_id: actorId, actor_label: actorLabel,
+      evidence_refs: ["minecraft:fabric:snapshot:source_tick:100"],
+      meta: { domain_adapter: created.binding.domain_adapter, snapshot: {
+        schema: "helix.environment_state_snapshot.v1",
+        snapshot_id: `snapshot:fabric:proof:${actorLabel.toLowerCase()}`,
+        stable_actor_id: stableActorId,
+        domain: "minecraft", domain_adapter: created.binding.domain_adapter,
+        room_id: roomId, source_id: created.binding.source_id,
+        world_id: created.binding.world_id, ts: observedAt,
+        actor_id: actorId, actor_label: actorLabel,
+        coordinate_frame: { kind: "world_xyz",
+          dimension: "minecraft:overworld", units: "blocks" },
+        actor_state: { sensor_scope: "player_observable",
+          position: { x, y: 64, z: -8 }, health: 18 },
+        evidence_refs: ["minecraft:fabric:snapshot:source_tick:100"],
+        section_hashes: {}, changed_sections: ["actor_state"],
+        deterministic: true, model_invoked: false, assistant_answer: false,
+        raw_payload_included: false,
+        context_policy: "compact_context_pack_only",
+      } },
+    });
+    const serverSnapshot = {
+      schema: "helix.world_event.v1",
+      event_type: "environment_state_snapshot", ts: observedAt,
+      room_id: roomId, source_id: created.binding.source_id,
+      world_id: created.binding.world_id,
+      actor_id: "minecraft:server", actor_label: "Minecraft Fabric server",
+      evidence_refs: ["minecraft:fabric:snapshot:source_tick:100"],
+      meta: { domain_adapter: created.binding.domain_adapter, snapshot: {
+        schema: "helix.environment_state_snapshot.v1",
+        snapshot_id: "snapshot:fabric:proof:server",
+        domain: "minecraft", domain_adapter: created.binding.domain_adapter,
+        room_id: roomId, source_id: created.binding.source_id,
+        world_id: created.binding.world_id, ts: observedAt,
+        actor_id: "minecraft:server", actor_label: "Minecraft Fabric server",
+        coordinate_frame: { kind: "world_xyz",
+          dimension: "minecraft:overworld", units: "blocks" },
+        actor_state: { sensor_scope: "sensor_observable",
+          active_player_count: 2, day_time_tick: 13500, weather: "rain" },
+        evidence_refs: ["minecraft:fabric:snapshot:source_tick:100"],
+        section_hashes: {}, changed_sections: ["actor_state"],
+        deterministic: true, model_invoked: false, assistant_answer: false,
+        raw_payload_included: false,
+        context_policy: "compact_context_pack_only",
+      } },
+    };
+    const worldBatch = JSON.stringify({ events: [serverSnapshot,
+      snapshotEvent("minecraft:player:alice", "Alice", playerId, 12),
+      snapshotEvent("minecraft:player:bob", "Bob",
+        "08610e64-f748-412b-9015-7f607f5ad8c4", 18),
+    ] });
+    await request(app).post(sourcePath(created.binding.binding_id,
+      "world-events/batch"))
+      .set(nextHeaders(worldBatch)).send(worldBatch).expect(200);
+    const readHosted = async (audience?: "gpt_live" | "paired_codex" | "responses") =>
+      readHostedRoomMinecraftContext({
+      roomId, bindingId: created.binding.binding_id,
+      expectedWorldId: created.binding.world_id,
+      ownerProfileId: profileId, audience,
+      listBindings: async () => (await owner.get(
+        `/api/agi/realtime/rooms/${encodeURIComponent(roomId)}/source-bindings`,
+      ).set(SAME_ORIGIN_HEADERS).expect(200)).body.bindings,
+    });
+    expect((await readHosted())?.summary).toContain("2 players online");
+    expect((await readHosted())?.summary).not.toContain("12.0, 64.0, -8.0");
+    expect((await readHosted())?.summary).not.toContain("18.0, 64.0, -8.0");
+    const releaseBody = {
+      schema: HELIX_MINECRAFT_PLAYER_RELEASE_INTENT_SCHEMA,
+      room_id: roomId, source_id: created.binding.source_id,
+      world_id: created.binding.world_id,
+      domain_adapter: "minecraft.fabric_mod.v1",
+      stable_actor_id: playerId, command_origin: "player_command",
+      audience: "gpt_live", decision: "allow",
+      duration_seconds: 300, occurred_at: new Date().toISOString(),
+    };
+    const release = JSON.stringify(releaseBody);
+    await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(nextHeaders(release)).send(release).expect(403);
+    const reviewPath = `/api/agi/realtime/rooms/${encodeURIComponent(roomId)}` +
+      `/source-bindings/${encodeURIComponent(created.binding.binding_id)}` +
+      "/player-release-requests";
+    await owner.get(reviewPath).set(SAME_ORIGIN_HEADERS).expect(404);
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_COMMANDS", "1");
+    await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(nextHeaders(release)).send(release).expect(403);
+    await owner.get(reviewPath).set(SAME_ORIGIN_HEADERS).expect(404);
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_ROOM_ID", roomId);
+    const forgedOrigin = JSON.stringify({ ...releaseBody,
+      command_origin: "chat_message" });
+    await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(nextHeaders(forgedOrigin)).send(forgedOrigin).expect(400);
+    const forgedDepartureAllow = JSON.stringify({ ...releaseBody,
+      command_origin: "server_disconnect" });
+    await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(nextHeaders(forgedDepartureAllow))
+      .send(forgedDepartureAllow).expect(400);
+    const forgedAllAudience = JSON.stringify({ ...releaseBody,
+      decision: "revoke", duration_seconds: undefined,
+      audience: "all" });
+    await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(nextHeaders(forgedAllAudience))
+      .send(forgedAllAudience).expect(400);
+    const wrongWorldRelease = JSON.stringify({ ...releaseBody,
+      world_id: "minecraft:another-world" });
+    await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(nextHeaders(wrongWorldRelease)).send(wrongWorldRelease).expect(403);
+    const releaseHeaders = nextHeaders(release);
+    const released = await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(releaseHeaders).send(release).expect(200);
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_COMMANDS", "0");
+    await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(releaseHeaders).send(release).expect(403);
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_COMMANDS", "1");
+    expect(released.body.observation_ref).toMatchObject({
+      audience: "gpt_live", decision: "allow",
+      release_state: "pending_confirmation",
+      pending_release_id: expect.stringMatching(/^minecraft_player_release:/u),
+    });
+    const savedRelease = await getPool().query<{
+      actor_ref: string; state: string; credential_id: string;
+      adapter_admission_id: string; producer_epoch_ref: string;
+    }>(`SELECT actor_ref, state, credential_id, adapter_admission_id,
+        producer_epoch_ref FROM helix_room_minecraft_player_releases
+      WHERE room_id = $1 AND binding_id = $2`,
+    [roomId, created.binding.binding_id]);
+    expect(savedRelease.rows).toHaveLength(1);
+    expect(savedRelease.rows[0]?.actor_ref)
+      .toMatch(/^observed_actor:[0-9a-f]{24}$/u);
+    expect(savedRelease.rows[0]?.state).toBe("pending");
+    await request(app).get(reviewPath)
+      .set(SAME_ORIGIN_HEADERS).expect(401);
+    const review = await owner.get(reviewPath)
+      .set(SAME_ORIGIN_HEADERS).expect(200);
+    expect(review.body).toMatchObject({
+      schema: "helix.minecraft_player_release_review.v1",
+      activation_available: false,
+      binding_id: created.binding.binding_id,
+      requests: [{ release_id: expect.any(String),
+        actor_ref: savedRelease.rows[0]?.actor_ref,
+        audience: "gpt_live" }],
+    });
+    expect(JSON.stringify(review.body)).not.toContain(playerId);
+    await getPool().query(
+      `UPDATE helix_accounts SET provider = 'auth0', updated_at = now()
+       WHERE profile_id = $1`, ["profile:reviewed-live-fabric-guest"]);
+    await getPool().query(
+      `UPDATE helix_account_sessions SET expires_at = now() + interval '1 hour'
+       WHERE profile_id = $1 AND status = 'active'`,
+      ["profile:reviewed-live-fabric-guest"]);
+    await guest.get(reviewPath).set(SAME_ORIGIN_HEADERS).expect(403);
+    const clientRequest = JSON.stringify({ ...releaseBody,
+      command_origin: "client_packet", occurred_at: new Date().toISOString() });
+    const clientRelease = await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(nextHeaders(clientRequest)).send(clientRequest).expect(200);
+    expect(clientRelease.body.observation_ref.pending_release_id)
+      .toBe(released.body.observation_ref.pending_release_id);
+    const pendingReleaseId = clientRelease.body.observation_ref.pending_release_id;
+    const challengeBody = JSON.stringify({
+      schema: "helix.minecraft_player_release_challenge_request.v1",
+      room_id: roomId, source_id: created.binding.source_id,
+      world_id: created.binding.world_id,
+      domain_adapter: "minecraft.fabric_mod.v1",
+      pending_release_id: pendingReleaseId,
+      minecraft_uuid: playerId, audience: "gpt_live",
+    });
+    await request(app).post(sourcePath(created.binding.binding_id,
+      "player-release/challenge"))
+      .set(nextHeaders(challengeBody)).send(challengeBody).expect(403);
+    vi.stubEnv("HELIX_MINECRAFT_PROFILE_RELEASE_PROOFS", "1");
+    const wrongPlayerChallenge = JSON.stringify({
+      ...JSON.parse(challengeBody),
+      minecraft_uuid: "11111111-1111-4111-8111-111111111111",
+    });
+    const wrongPlayerResponse = await request(app).post(sourcePath(created.binding.binding_id,
+      "player-release/challenge"))
+      .set(nextHeaders(wrongPlayerChallenge)).send(wrongPlayerChallenge);
+    expect(wrongPlayerResponse.status,
+      JSON.stringify(wrongPlayerResponse.body)).toBe(409);
+    const challengeHeaders = nextHeaders(challengeBody);
+    const challengeReceipt = await request(app).post(sourcePath(
+      created.binding.binding_id, "player-release/challenge"))
+      .set(challengeHeaders).send(challengeBody).expect(200);
+    expect(challengeReceipt.body.observation_ref).toMatchObject({
+      release_state: "pending_player_confirmation",
+      proof_fields: {
+        minecraftUuid: playerId, audience: "gpt_live",
+        pendingReleaseId,
+      },
+    });
+    const replayedChallenge = await request(app).post(sourcePath(
+      created.binding.binding_id, "player-release/challenge"))
+      .set(challengeHeaders).send(challengeBody).expect(200);
+    expect(replayedChallenge.body.observation_ref.proof_fields).toBeUndefined();
+    expect(JSON.stringify(replayedChallenge.body)).not.toContain(playerId);
+    await request(app).post(sourcePath(created.binding.binding_id,
+      "player-release/challenge"))
+      .set(nextHeaders(challengeBody)).send(challengeBody).expect(409);
+    const malformedProof = JSON.stringify({
+      schema: "helix.minecraft_player_release_profile_proof.v1",
+      claimed: challengeReceipt.body.observation_ref.proof_fields,
+      certificate: {}, playerSignatureBase64Url: "bad",
+    });
+    await request(app).post(sourcePath(created.binding.binding_id,
+      "player-release/profile-proof"))
+      .set(nextHeaders(malformedProof)).send(malformedProof).expect(400);
+    const root = crypto.generateKeyPairSync("rsa", { modulusLength: 2_048 });
+    const player = crypto.generateKeyPairSync("rsa", { modulusLength: 2_048 });
+    playerCertificateRoots.keys = [root.publicKey.export({
+      format: "der", type: "spki",
+    }).toString("base64")];
+    const certificateExpiry = Date.now() + 10 * 60_000;
+    const playerDer = player.publicKey.export({ format: "der", type: "spki" });
+    const certificateBytes = Buffer.alloc(24);
+    Buffer.from(playerId.replaceAll("-", ""), "hex").copy(certificateBytes);
+    certificateBytes.writeBigInt64BE(BigInt(certificateExpiry), 16);
+    const certificate = {
+      expiresAtMs: certificateExpiry,
+      publicKeySpkiDerBase64: playerDer.toString("base64"),
+      keySignatureBase64: crypto.sign("RSA-SHA1",
+        Buffer.concat([certificateBytes, playerDer]), root.privateKey)
+        .toString("base64"),
+    };
+    const signedProof = (fields: typeof challengeReceipt.body.observation_ref.proof_fields) => {
+      const message = minecraftPlayerReleaseProofMessage(fields);
+      if (!message) throw new Error("reviewed_player_proof_message_invalid");
+      return JSON.stringify({
+        schema: "helix.minecraft_player_release_profile_proof.v1",
+        claimed: fields, certificate,
+        playerSignatureBase64Url: crypto.sign("RSA-SHA256",
+          Buffer.from(message, "utf8"), player.privateKey).toString("base64url"),
+      });
+    };
+    const liveProof = signedProof(challengeReceipt.body.observation_ref.proof_fields);
+    await request(app).post(sourcePath(created.binding.binding_id,
+      "player-release/profile-proof"))
+      .set(nextHeaders(liveProof)).send(liveProof).expect(200);
+    expect((await readHosted())?.summary).not.toContain("12.0, 64.0, -8.0");
+    expect((await readHosted("gpt_live"))?.summary)
+      .toContain("player at 12.0, 64.0, -8.0");
+    expect((await readHosted("paired_codex"))?.summary)
+      .not.toContain("12.0, 64.0, -8.0");
+    const codexRequest = JSON.stringify({ ...releaseBody,
+      command_origin: "client_packet", audience: "paired_codex",
+      occurred_at: new Date().toISOString() });
+    const codexRelease = await request(app).post(sourcePath(
+      created.binding.binding_id, "player-release"))
+      .set(nextHeaders(codexRequest)).send(codexRequest).expect(200);
+    const codexChallenge = JSON.stringify({ ...JSON.parse(challengeBody),
+      pending_release_id: codexRelease.body.observation_ref.pending_release_id,
+      audience: "paired_codex" });
+    const codexChallengeReceipt = await request(app).post(sourcePath(
+      created.binding.binding_id, "player-release/challenge"))
+      .set(nextHeaders(codexChallenge)).send(codexChallenge).expect(200);
+    const codexProof = signedProof(
+      codexChallengeReceipt.body.observation_ref.proof_fields);
+    await request(app).post(sourcePath(created.binding.binding_id,
+      "player-release/profile-proof"))
+      .set(nextHeaders(codexProof)).send(codexProof).expect(200);
+    const sharedContext = await readHosted();
+    expect(sharedContext?.summary).toContain("player at 12.0, 64.0, -8.0");
+    expect(sharedContext?.summary).not.toContain("18.0, 64.0, -8.0");
+    expect((await readHosted("paired_codex"))?.summary)
+      .toContain("player at 12.0, 64.0, -8.0");
+    expect((await readHosted("responses"))?.summary)
+      .not.toContain("12.0, 64.0, -8.0");
+    const responsesRequest = JSON.stringify({ ...releaseBody,
+      command_origin: "client_packet", audience: "responses",
+      occurred_at: new Date().toISOString() });
+    const responsesRelease = await request(app).post(sourcePath(
+      created.binding.binding_id, "player-release"))
+      .set(nextHeaders(responsesRequest)).send(responsesRequest).expect(200);
+    const responsesChallenge = JSON.stringify({ ...JSON.parse(challengeBody),
+      pending_release_id: responsesRelease.body.observation_ref.pending_release_id,
+      audience: "responses" });
+    const responsesChallengeReceipt = await request(app).post(sourcePath(
+      created.binding.binding_id, "player-release/challenge"))
+      .set(nextHeaders(responsesChallenge)).send(responsesChallenge).expect(200);
+    const responsesProof = signedProof(
+      responsesChallengeReceipt.body.observation_ref.proof_fields);
+    await request(app).post(sourcePath(created.binding.binding_id,
+      "player-release/profile-proof"))
+      .set(nextHeaders(responsesProof)).send(responsesProof).expect(200);
+    expect((await readHosted("responses"))?.summary)
+      .toContain("player at 12.0, 64.0, -8.0");
+    const pendingRow = savedRelease.rows[0];
+    if (!pendingRow?.actor_ref || !pendingRow.credential_id ||
+        !pendingRow.adapter_admission_id || !pendingRow.producer_epoch_ref)
+      throw new Error("reviewed_fabric_release_fixture_missing");
+    const activeSource = {
+      bindingId: created.binding.binding_id, ownerProfileId: profileId,
+      credentialId: pendingRow.credential_id, roomId,
+      sourceId: created.binding.source_id, worldId: created.binding.world_id,
+      domainAdapter: created.binding.domain_adapter, domain: "minecraft",
+      adapterAdmission: { admission_id: pendingRow.adapter_admission_id,
+        producer_epoch_ref: pendingRow.producer_epoch_ref },
+      admission: released.body.observation_ref.source_admission,
+    };
+    const activeRefs = () => listReleasedMinecraftPlayerRefs({
+      source: activeSource, audience: "gpt_live" });
+    const activeCodexRefs = () => listReleasedMinecraftPlayerRefs({
+      source: activeSource, audience: "paired_codex" });
+    expect([...await activeRefs()]).toContain(savedRelease.rows[0].actor_ref);
+    expect([...await activeCodexRefs()])
+      .toContain(savedRelease.rows[0].actor_ref);
+    const revoke = JSON.stringify({ ...releaseBody,
+      decision: "revoke", duration_seconds: undefined,
+      command_origin: "server_disconnect", audience: "all",
+      occurred_at: new Date().toISOString() });
+    const departed = await request(app)
+      .post(sourcePath(created.binding.binding_id, "player-release"))
+      .set(nextHeaders(revoke)).send(revoke).expect(200);
+    expect(departed.body.observation_ref).toMatchObject({
+      audience: "all", decision: "revoke",
+      command_origin: "server_disconnect", release_state: "off",
+    });
+    const revokedRelease = await getPool().query<{ state: string }>(
+      `SELECT state FROM helix_room_minecraft_player_releases
+       WHERE room_id = $1 AND binding_id = $2`,
+      [roomId, created.binding.binding_id],
+    );
+    expect(revokedRelease.rows).toHaveLength(3);
+    expect(revokedRelease.rows.every((row) => row.state === "revoked"))
+      .toBe(true);
+    expect([...await activeRefs()]).toEqual([]);
+    expect([...await activeCodexRefs()]).toEqual([]);
+    expect((await readHosted())?.summary).not.toContain("12.0, 64.0, -8.0");
+    expect((await owner.get(reviewPath)
+      .set(SAME_ORIGIN_HEADERS).expect(200)).body.requests).toEqual([]);
+
+    reviewedGameDirectory = "C:\\IsolatedMinecraft";
+    const sameNamedWrongSave = await request(app)
+      .get(sourcePath(created.binding.binding_id, "status"))
+      .set(nextHeaders("")).expect(403);
+    expect(sameNamedWrongSave.body.error).toBe("room_source_identity_mismatch");
+    reviewedGameDirectory = "C:\\Minecraft";
+    await request(app).get(sourcePath(created.binding.binding_id, "status"))
+      .set(nextHeaders("")).expect(200);
+
+    reviewedFolder = "another-save";
+    const wrongWorld = await request(app)
+      .get(sourcePath(created.binding.binding_id, "status"))
+      .set(nextHeaders("")).expect(403);
+    expect(wrongWorld.body.error).toBe("room_source_identity_mismatch");
+    reviewedFolder = "Fixture_World - Example Test Save";
+    await request(app).get(sourcePath(created.binding.binding_id, "status"))
+      .set(nextHeaders("")).expect(200);
+
+    reviewCurrent = false;
+    const denied = await request(app)
+      .get(sourcePath(created.binding.binding_id, "status"))
+      .set(nextHeaders("")).expect(403);
+    expect(denied.body.error).toBe("room_source_owner_policy_revoked");
+    const state = await getPool().query<{ status: string }>(
+      `SELECT status FROM helix_room_source_bindings WHERE binding_id = $1;`,
+      [created.binding.binding_id]);
+    expect(state.rows[0]?.status).toBe("revoked");
+  }, 20_000);
 
   it("lets only an admitted room owner mint, list, rotate, and revoke a show-once source credential", async () => {
     const app = createApp();
@@ -738,7 +1317,7 @@ describe("Shared Realtime room source ingress", () => {
           expect.objectContaining({
             schema: "helix.minecraft_situation_digest_mail_bridge.v1",
             status: "blocked",
-            reason: "environment_wake_subject_unbound",
+            reason: "environment_wake_player_release_required",
             wake_expected: false,
             assistant_answer: false,
             terminal_eligible: false,
@@ -829,6 +1408,449 @@ describe("Shared Realtime room source ingress", () => {
     );
     expect(await readLatestBoundRoomSourceCandidate(roomId)).toBeNull();
   });
+
+  it("projects a signed Fabric-shaped snapshot only while its durable room source is current", async () => {
+    const app = createApp();
+    const owner = await signIn(app, "profile:voice-snapshot-owner", "Voice Snapshot Owner");
+    const roomId = await createRoom(owner, "Protected voice snapshot room");
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_COMMANDS", "1");
+    vi.stubEnv("HELIX_MINECRAFT_PROFILE_RELEASE_PROOFS", "1");
+    vi.stubEnv("HELIX_MINECRAFT_PLAYER_RELEASE_ROOM_ID", roomId);
+    const created = await createBinding(owner, roomId);
+    const nextHeaders = ingressHeaderFactory(created.token);
+    const manifest = JSON.stringify({
+      ...manifestFixture,
+      manifest_id: `manifest:${created.binding.source_id}:voice-snapshot`,
+      source_id: created.binding.source_id,
+      room_id: created.binding.room_id,
+      domain_adapter: created.binding.domain_adapter,
+      created_at: new Date().toISOString(),
+    });
+    await request(app)
+      .post(sourcePath(created.binding.binding_id, "manifest"))
+      .set(nextHeaders(manifest)).send(manifest).expect(200);
+
+    const ts = new Date().toISOString();
+    const firstEvent = {
+      schema: "helix.world_event.v1",
+      event_type: "environment_state_snapshot", ts,
+      room_id: roomId, source_id: created.binding.source_id,
+      world_id: created.binding.world_id,
+      actor_id: "minecraft:player:alice", actor_label: "Alice",
+      evidence_refs: ["minecraft:fabric:snapshot:source_tick:100"],
+      meta: { domain_adapter: created.binding.domain_adapter, snapshot: {
+        schema: "helix.environment_state_snapshot.v1",
+        snapshot_id: "snapshot:fabric:voice-test:100",
+        stable_actor_id: "e6b8e983-b138-3202-9413-336c164cfec8",
+        domain: "minecraft", domain_adapter: created.binding.domain_adapter,
+        room_id: roomId, source_id: created.binding.source_id,
+        world_id: created.binding.world_id, ts,
+        actor_id: "minecraft:player:alice", actor_label: "Alice",
+        coordinate_frame: { kind: "world_xyz", dimension: "minecraft:overworld", units: "blocks" },
+        actor_state: { sensor_scope: "player_observable",
+          position: { x: 12, y: 64, z: -8 }, health: 18 },
+        evidence_refs: ["minecraft:fabric:snapshot:source_tick:100"],
+        section_hashes: {}, changed_sections: ["actor_state"],
+        deterministic: true, model_invoked: false, assistant_answer: false,
+        raw_payload_included: false, context_policy: "compact_context_pack_only",
+      } },
+    };
+    const serverEvent = {
+      schema: "helix.world_event.v1",
+      event_type: "environment_state_snapshot", ts,
+      room_id: roomId, source_id: created.binding.source_id,
+      world_id: created.binding.world_id,
+      actor_id: "minecraft:server", actor_label: "Minecraft Fabric server",
+      evidence_refs: ["minecraft:fabric:snapshot:source_tick:100"],
+      meta: { domain_adapter: created.binding.domain_adapter, snapshot: {
+        schema: "helix.environment_state_snapshot.v1",
+        snapshot_id: "snapshot:fabric:server:100",
+        domain: "minecraft", domain_adapter: created.binding.domain_adapter,
+        room_id: roomId, source_id: created.binding.source_id,
+        world_id: created.binding.world_id, ts,
+        actor_id: "minecraft:server", actor_label: "Minecraft Fabric server",
+        coordinate_frame: { kind: "world_xyz", dimension: "minecraft:overworld", units: "blocks" },
+        actor_state: { sensor_scope: "sensor_observable",
+          active_player_count: 2, day_time_tick: 13500, weather: "rain" },
+        evidence_refs: ["minecraft:fabric:snapshot:source_tick:100"],
+        section_hashes: {}, changed_sections: ["actor_state"],
+        deterministic: true, model_invoked: false, assistant_answer: false,
+        raw_payload_included: false, context_policy: "compact_context_pack_only",
+      } },
+    };
+    const batch = JSON.stringify({ events: [serverEvent, firstEvent, {
+      ...firstEvent, actor_id: "minecraft:player:bob", actor_label: "Bob",
+      meta: { ...firstEvent.meta, snapshot: { ...firstEvent.meta.snapshot,
+        snapshot_id: "snapshot:fabric:voice-test:101",
+        stable_actor_id: "08610e64-f748-412b-9015-7f607f5ad8c4",
+        actor_id: "minecraft:player:bob", actor_label: "Bob",
+        actor_state: { sensor_scope: "player_observable",
+          position: { x: 18, y: 65, z: -4 }, health: 16 },
+      } },
+    }] });
+    const accepted = await request(app)
+      .post(sourcePath(created.binding.binding_id, "world-events/batch"))
+      .set(nextHeaders(batch)).send(batch).expect(200);
+    const source = await readLatestBoundRoomSourceCandidate(roomId);
+    expect(source?.requestProjectionId).toBe(
+      accepted.body.observation_ref.source_admission.request_id,
+    );
+    const snapshot = getLatestEnvironmentStateSnapshot(roomId, {
+      sourceAdmission: source?.admission,
+    });
+    expect(snapshot?.evidence_refs).toContain(
+      `room_source_request:${source?.bindingId}:${source?.requestProjectionId}`,
+    );
+    const item = source && projectProtectedRoomSnapshotForContext({
+      roomId, source, snapshot,
+    });
+    expect(item?.summary).toContain("player at 18.0, 65.0, -4.0");
+    expect(item?.evidence_refs).toContain(snapshot?.snapshot_id);
+    const durableSnapshots = await listDurableHostedRoomSnapshots({
+      roomId, sourceAdmission: source?.admission,
+    });
+    expect(durableSnapshots.map((entry) => entry.actor_id))
+      .toContain("minecraft:server");
+    expect(durableSnapshots.map((entry) => entry.actor_label))
+      .toEqual(expect.arrayContaining(["Alice", "Bob"]));
+    expect(durableSnapshots.map((entry) => entry.snapshot_id))
+      .toEqual(expect.arrayContaining([
+        "snapshot:fabric:voice-test:100",
+        "snapshot:fabric:voice-test:101",
+      ]));
+    const readHostedContext = async () => readHostedRoomMinecraftContext({
+      roomId, bindingId: created.binding.binding_id,
+      expectedWorldId: created.binding.world_id,
+      ownerProfileId: "profile:voice-snapshot-owner",
+      listBindings: async () => (await owner.get(
+        `/api/agi/realtime/rooms/${encodeURIComponent(roomId)}/source-bindings`,
+      ).set(SAME_ORIGIN_HEADERS).expect(200)).body.bindings,
+    });
+    expect((await readHostedContext())?.summary)
+      .toContain("2 players online");
+    expect((await readHostedContext())?.summary)
+      .toContain("Overworld weather rain");
+    expect((await readHostedContext())?.summary).not.toContain("Alice at");
+
+    const guest = await signIn(app, "profile:voice-snapshot-guest", "Voice Snapshot Guest");
+    const invitation = await owner.post(`/api/agi/realtime/rooms/${roomId}/invites`).expect(201);
+    await guest.post("/api/agi/realtime/rooms/join")
+      .send({ invite_code: invitation.body.invite_code }).expect(200);
+    const voiceConsent = { consent: { microphone_to_room: true,
+      microphone_to_model: true, transcript_to_room: true, model_audio_output: true } };
+    await owner.patch(`/api/agi/realtime/rooms/${roomId}/consent`)
+      .send(voiceConsent).expect(200);
+    const ready = await guest.patch(`/api/agi/realtime/rooms/${roomId}/consent`)
+      .send(voiceConsent).expect(200);
+    expect(ready.body.room.readiness.ready).toBe(true);
+    const ownerRoom = await owner.get(`/api/agi/realtime/rooms/${roomId}`).expect(200);
+    const participantId = ownerRoom.body.room.self_participant_id as string;
+    const realtimeSessionId = "realtime:signed-ingress-voice-test";
+    const providerCallId = "provider:signed-ingress-voice-test";
+    const requesterRef = "requester:signed-ingress-voice-test";
+    const runtimeId = reserveSharedRealtimeRoomRuntime({
+      roomId, reservedByParticipantId: participantId,
+      model: "gpt-realtime-2.1", transportOwner: "host_browser",
+    }).runtime!.runtime_id!;
+    admitRealtimeSession({ realtimeSessionId, requesterRef,
+      visibleUserConsentReceipt: "receipt:voice-test", model: "gpt-realtime-2.1",
+      threadId: `helix-ask:room:${roomId}`,
+      sourceBinding: { room_id: roomId, room_runtime_id: runtimeId,
+        participant_id: participantId, shared_context_mode: "single_shared_model" },
+    });
+    expect(bindSharedRealtimeRoomTransport({ roomId, runtimeId, realtimeSessionId,
+      providerCallId, requesterRef }).ok).toBe(true);
+    expect(markSharedRealtimeRoomTransportActive({
+      roomId, runtimeId, transportOwner: "host_browser",
+    }).ok).toBe(true);
+    updateAdmittedRealtimeSession({ realtimeSessionId,
+      patch: { providerCallId, providerCallRef: "openai-realtime:call:voice-test" } });
+    const voiceItem = await readProtectedRoomVoiceContext({ realtimeSessionId });
+    expect(voiceItem?.summary).toContain("Overworld weather rain");
+    expect(voiceItem?.summary).not.toContain("Alice at");
+    expect(voiceItem?.evidence_refs).toContain("snapshot:fabric:server:100");
+    const aliceRef = durableSnapshots.find((entry) =>
+      entry.actor_label === "Alice")?.stable_actor_id;
+    if (!source?.credentialId || !aliceRef) throw new Error(
+      "The signed source did not retain Alice's scoped actor identity");
+    await ensureDatabase();
+    for (const audience of ["gpt_live", "paired_codex"]) {
+      await getPool().query(`INSERT INTO helix_room_minecraft_player_releases
+        (release_id, room_id, binding_id, owner_profile_id, source_id,
+         world_id, credential_id, adapter_admission_id, producer_epoch_ref,
+         actor_ref, audience, authority_kind, authority_ref, state,
+         created_at, expires_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+      [`test_release:alice:${audience}`, roomId, source.bindingId,
+        "profile:voice-snapshot-owner", source.sourceId, source.worldId,
+        source.credentialId, source.adapterAdmission.admission_id,
+        source.adapterAdmission.producer_epoch_ref, aliceRef, audience,
+        "player", `test_player_receipt:${audience}`, "active",
+        new Date(Date.now() - 1_000).toISOString(),
+        new Date(Date.now() + 60_000).toISOString()]);
+    }
+    const bobRef = durableSnapshots.find((entry) =>
+      entry.actor_label === "Bob")?.stable_actor_id;
+    if (!bobRef) throw new Error("The signed source did not retain Bob's scoped actor identity");
+    // The current ledger rejects owner-authored release rows. Bob remains
+    // unreleased to both readers despite the room owner's voice consent.
+    for (const audience of ["gpt_live", "paired_codex"]) {
+      await expect(getPool().query(`INSERT INTO helix_room_minecraft_player_releases
+        (release_id, room_id, binding_id, owner_profile_id, source_id,
+         world_id, credential_id, adapter_admission_id, producer_epoch_ref,
+         actor_ref, audience, authority_kind, authority_ref, state,
+         created_at, expires_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+      [`test_release:bob:owner:${audience}`, roomId, source.bindingId,
+        "profile:voice-snapshot-owner", source.sourceId, source.worldId,
+        source.credentialId, source.adapterAdmission.admission_id,
+        source.adapterAdmission.producer_epoch_ref, bobRef, audience,
+        "owner", `test_owner_receipt:${audience}`, "active",
+        new Date(Date.now() - 1_000).toISOString(),
+        new Date(Date.now() + 60_000).toISOString()]))
+        .rejects.toThrow(/check constraint/u);
+    }
+    const releasedHosted = await readHostedContext();
+    expect(releasedHosted?.summary).toContain("player at 12.0, 64.0, -8.0");
+    expect(releasedHosted?.summary).toContain("Overworld weather rain");
+    expect(releasedHosted?.summary).not.toContain("Bob at");
+    expect(releasedHosted?.evidence_refs).toContain("snapshot:fabric:server:100");
+    const releasedVoice = await readProtectedRoomVoiceContext({ realtimeSessionId });
+    expect(releasedVoice?.summary).toContain("player at 12.0, 64.0, -8.0");
+    expect(releasedVoice?.summary).toContain("Overworld weather rain");
+    expect(releasedVoice?.summary).not.toContain("Bob at");
+    await getPool().query(`UPDATE helix_room_minecraft_player_releases
+      SET created_at = $2::timestamptz, expires_at = $3::timestamptz
+      WHERE room_id = $1 AND actor_ref = $4 AND audience = 'gpt_live'`,
+    [roomId, new Date(Date.now() - 20_000).toISOString(),
+      new Date(Date.now() - 10_000).toISOString(), aliceRef]);
+    const expiredHosted = await readHostedContext();
+    const expiredVoice = await readProtectedRoomVoiceContext({ realtimeSessionId });
+    expect(expiredHosted?.summary).toContain("Overworld weather rain");
+    expect(expiredVoice?.summary).toContain("Overworld weather rain");
+    expect(expiredHosted?.summary).not.toContain("player at 12.0, 64.0, -8.0");
+    expect(expiredVoice?.summary).not.toContain("player at 12.0, 64.0, -8.0");
+    await getPool().query(`UPDATE helix_room_minecraft_player_releases
+      SET expires_at = $2::timestamptz
+      WHERE room_id = $1 AND actor_ref = $3 AND audience = 'gpt_live'`,
+    [roomId, new Date(Date.now() + 60_000).toISOString(), aliceRef]);
+    expect((await readHostedContext())?.summary)
+      .toContain("player at 12.0, 64.0, -8.0");
+    await getPool().query(`UPDATE helix_room_minecraft_player_releases
+      SET created_at = $2::timestamptz, expires_at = $3::timestamptz
+      WHERE room_id = $1 AND actor_ref = $4 AND audience = 'paired_codex'`,
+    [roomId, new Date(Date.now() - 20_000).toISOString(),
+      new Date(Date.now() - 10_000).toISOString(), aliceRef]);
+    expect((await readHostedContext())?.summary)
+      .not.toContain("player at 12.0, 64.0, -8.0");
+    expect((await readProtectedRoomVoiceContext({ realtimeSessionId }))?.summary)
+      .toContain("player at 12.0, 64.0, -8.0");
+    await getPool().query(`UPDATE helix_room_minecraft_player_releases
+      SET expires_at = $2::timestamptz
+      WHERE room_id = $1 AND actor_ref = $3 AND audience = 'paired_codex'`,
+    [roomId, new Date(Date.now() + 60_000).toISOString(), aliceRef]);
+    await getPool().query(`UPDATE helix_room_minecraft_player_releases
+      SET state = 'revoked', revoked_at = now()
+      WHERE room_id = $1 AND actor_ref = $2`, [roomId, aliceRef]);
+    expect((await readHostedContext())?.summary)
+      .toContain("2 players online");
+    expect((await readProtectedRoomVoiceContext({ realtimeSessionId }))?.summary)
+      .toContain("2 players online");
+    const transcriptText = "Where is the group?";
+    const observation = buildRealtimeTranscriptObservation({
+      realtimeSessionId, body: { event_type: "transcript.final",
+        event_ref: "event:signed-ingress-voice-test", transcript_text: transcriptText },
+    });
+    expect(observation).not.toBeNull();
+    const handoff = bridgeRealtimeTranscriptToStagePlay({
+      realtimeSessionId, threadId: `helix-ask:room:${roomId}`,
+      providerEventRef: "event:signed-ingress-voice-test",
+      transcriptText, observation: observation!,
+      selectedRuntimeAgentProvider: "codex",
+      authorizedProtectedObservation: voiceItem!,
+    });
+    const codexContext = materializeRealtimeConversationContext({
+      body: { route_metadata: handoff.route_metadata }, question: transcriptText,
+    });
+    expect(codexContext?.promptLines.join("\n")).toContain("Overworld weather rain");
+    expect(codexContext?.promptLines.join("\n")).not.toContain("Alice at");
+    expect(codexContext?.audit.answer_authority).toBe(false);
+
+    const sent: string[] = [];
+    const listeners = new Map<string, Array<() => void>>();
+    const socket = { readyState: 0,
+      on(event: string, listener: () => void) {
+        listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+      },
+      send(data: string, done?: (error?: Error) => void) {
+        sent.push(data); done?.();
+      },
+      close() { socket.readyState = 3; },
+    };
+    setRealtimeStagePlaySidebandConnectorForTests(() => socket as any);
+    startRealtimeStagePlaySideband({ realtimeSessionId, requesterRef, providerCallId,
+      providerCallRef: "openai-realtime:call:voice-test", apiKey: "test-only" });
+    socket.readyState = 1;
+    for (const listener of listeners.get("open") ?? []) listener();
+    await vi.waitFor(() => expect(sent.some((event) =>
+      event.includes("2 players online") &&
+      event.includes("Overworld weather rain"))).toBe(true), { timeout: 3_000 });
+    expect(sent.join("\n")).toContain('"tools":[]');
+
+    const sessionUpdates = () => sent.filter((event) =>
+      JSON.parse(event).type === "session.update");
+    const movedAt = new Date().toISOString();
+    const movedAlice = { ...firstEvent, ts: movedAt,
+      meta: { ...firstEvent.meta, snapshot: { ...firstEvent.meta.snapshot,
+        ts: movedAt, snapshot_id: "snapshot:fabric:voice-test:200",
+        actor_state: { ...firstEvent.meta.snapshot.actor_state,
+          position: { x: 14, y: 64, z: -6 } },
+      } },
+    };
+    const movedServer = { ...serverEvent, ts: movedAt,
+      meta: { ...serverEvent.meta, snapshot: {
+        ...serverEvent.meta.snapshot, ts: movedAt,
+        snapshot_id: "snapshot:fabric:server:200",
+        actor_state: { sensor_scope: "sensor_observable",
+          active_player_count: 2, day_time_tick: 14000,
+          weather: "thunder" },
+      } },
+    };
+    const movedBatch = JSON.stringify({ events: [movedServer, movedAlice, {
+      ...movedAlice, actor_id: "minecraft:player:bob", actor_label: "Bob",
+      meta: { ...movedAlice.meta, snapshot: { ...movedAlice.meta.snapshot,
+        snapshot_id: "snapshot:fabric:voice-test:201",
+        stable_actor_id: "08610e64-f748-412b-9015-7f607f5ad8c4",
+        actor_id: "minecraft:player:bob", actor_label: "Bob",
+        actor_state: { ...movedAlice.meta.snapshot.actor_state,
+          position: { x: 22, y: 65, z: -2 } },
+      } },
+    }] });
+    const moved = await request(app)
+      .post(sourcePath(created.binding.binding_id, "world-events/batch"))
+      .set(nextHeaders(movedBatch)).send(movedBatch).expect(200);
+    const currentSource = await readLatestBoundRoomSourceCandidate(roomId);
+    expect(currentSource?.requestProjectionId).toBe(
+      moved.body.observation_ref.source_admission.request_id);
+    const movedDurableSnapshots = await listDurableHostedRoomSnapshots({
+      roomId, sourceAdmission: currentSource?.admission,
+    });
+    const movedContext = currentSource && projectProtectedRoomSnapshotsForContext({
+      roomId, source: currentSource, snapshots: movedDurableSnapshots,
+      releasedPlayerRefs: new Set(movedDurableSnapshots.flatMap((snapshot) =>
+        snapshot.stable_actor_id ? [snapshot.stable_actor_id] : [])),
+    });
+    expect(movedContext?.summary).toContain("Alice at 14.0, 64.0, -6.0");
+    expect(movedContext?.summary).toContain("Bob at 22.0, 65.0, -2.0");
+    expect(movedContext?.summary).not.toContain("Bob at 18.0, 65.0, -4.0");
+    const movedHostedContext = await readHostedContext();
+    expect(movedHostedContext?.summary).toContain("Overworld weather thunder");
+    expect(movedHostedContext?.summary).not.toContain("Alice at");
+    const movedVoiceItem = await readProtectedRoomVoiceContext({ realtimeSessionId });
+    expect(movedVoiceItem?.summary).toContain("Overworld weather thunder");
+    expect(movedVoiceItem?.summary).not.toContain("Bob at");
+    const movedTranscript = "Where is the group now?";
+    const movedObservation = buildRealtimeTranscriptObservation({
+      realtimeSessionId, body: { event_type: "transcript.final",
+        event_ref: "event:signed-ingress-voice-test-moved",
+        transcript_text: movedTranscript },
+    });
+    expect(movedObservation).not.toBeNull();
+    const movedHandoff = bridgeRealtimeTranscriptToStagePlay({
+      realtimeSessionId, threadId: `helix-ask:room:${roomId}`,
+      providerEventRef: "event:signed-ingress-voice-test-moved",
+      transcriptText: movedTranscript, observation: movedObservation!,
+      selectedRuntimeAgentProvider: "codex",
+      authorizedProtectedObservation: movedVoiceItem!,
+    });
+    expect(materializeRealtimeConversationContext({
+      body: { route_metadata: movedHandoff.route_metadata },
+      question: movedTranscript,
+    })?.promptLines.join("\n")).toContain("Overworld weather thunder");
+    await vi.waitFor(() => expect(sessionUpdates().at(-1)).toContain(
+      "Overworld weather thunder"), { timeout: 3_000 });
+    expect(sessionUpdates().at(-1)).not.toContain("Bob at");
+
+    const beforeConsentRevocation = sessionUpdates().length;
+    const revoked = await guest.patch(`/api/agi/realtime/rooms/${roomId}/consent`)
+      .send({ consent: { microphone_to_model: false } }).expect(200);
+    expect(revoked.body.room.readiness.ready).toBe(false);
+    expect(await readProtectedRoomVoiceContext({ realtimeSessionId })).toBeNull();
+    await vi.waitFor(() => expect(sessionUpdates().length).toBeGreaterThan(beforeConsentRevocation),
+      { timeout: 3_000 });
+    expect(sessionUpdates().at(-1)).not.toContain("Overworld weather rain");
+    expect(sessionUpdates().at(-1)).not.toContain("Overworld weather thunder");
+    const restored = await guest.patch(`/api/agi/realtime/rooms/${roomId}/consent`)
+      .send({ consent: { microphone_to_model: true } }).expect(200);
+    expect(restored.body.room.readiness.ready).toBe(true);
+    expect(await readProtectedRoomVoiceContext({ realtimeSessionId })).toBeNull();
+    expect(sessionUpdates().at(-1)).not.toContain("Bob at");
+
+    expect(stopSharedRealtimeRoomRuntime({ roomId, runtimeId }).stopped_binding)
+      .not.toBeNull();
+    const renewedRuntimeId = reserveSharedRealtimeRoomRuntime({
+      roomId, reservedByParticipantId: participantId,
+      model: "gpt-realtime-2.1", transportOwner: "host_browser",
+    }).runtime!.runtime_id!;
+    expect(renewedRuntimeId).not.toBe(runtimeId);
+    const renewedSessionId = `${realtimeSessionId}:renewed`;
+    const renewedCallId = `${providerCallId}:renewed`;
+    admitRealtimeSession({ realtimeSessionId: renewedSessionId, requesterRef,
+      visibleUserConsentReceipt: "receipt:voice-test-renewed", model: "gpt-realtime-2.1",
+      threadId: `helix-ask:room:${roomId}`,
+      sourceBinding: { room_id: roomId, room_runtime_id: renewedRuntimeId,
+        participant_id: participantId, shared_context_mode: "single_shared_model" },
+    });
+    expect(bindSharedRealtimeRoomTransport({ roomId, runtimeId: renewedRuntimeId,
+      realtimeSessionId: renewedSessionId, providerCallId: renewedCallId,
+      requesterRef }).ok).toBe(true);
+    expect(markSharedRealtimeRoomTransportActive({ roomId,
+      runtimeId: renewedRuntimeId, transportOwner: "host_browser" }).ok).toBe(true);
+    updateAdmittedRealtimeSession({ realtimeSessionId: renewedSessionId,
+      patch: { providerCallId: renewedCallId,
+        providerCallRef: "openai-realtime:call:voice-test-renewed" } });
+    expect((await readProtectedRoomVoiceContext({
+      realtimeSessionId: renewedSessionId,
+    }))?.summary).toContain("Overworld weather thunder");
+    const renewedSent: string[] = [];
+    const renewedListeners = new Map<string, Array<() => void>>();
+    const renewedSocket = { readyState: 0,
+      on(event: string, listener: () => void) {
+        renewedListeners.set(event, [...(renewedListeners.get(event) ?? []), listener]);
+      },
+      send(data: string, done?: (error?: Error) => void) {
+        renewedSent.push(data); done?.();
+      },
+      close() { renewedSocket.readyState = 3; },
+    };
+    setRealtimeStagePlaySidebandConnectorForTests(() => renewedSocket as any);
+    startRealtimeStagePlaySideband({ realtimeSessionId: renewedSessionId,
+      requesterRef, providerCallId: renewedCallId,
+      providerCallRef: "openai-realtime:call:voice-test-renewed", apiKey: "test-only" });
+    renewedSocket.readyState = 1;
+    for (const listener of renewedListeners.get("open") ?? []) listener();
+    const renewedUpdates = () => renewedSent.filter((event) =>
+      JSON.parse(event).type === "session.update");
+    await vi.waitFor(() => expect(renewedUpdates().at(-1)).toContain(
+      "Overworld weather thunder"), { timeout: 3_000 });
+
+    await ensureDatabase();
+    await getPool().query(
+      "UPDATE helix_room_source_credentials SET expires_at = $2 WHERE binding_id = $1 AND status = 'active'",
+      [created.binding.binding_id, new Date(Date.now() - 1_000).toISOString()],
+    );
+    expect(await readLatestBoundRoomSourceCandidate(roomId)).toBeNull();
+    expect(await readHostedContext()).toBeNull();
+    expect(await readProtectedRoomVoiceContext({
+      realtimeSessionId: renewedSessionId,
+    })).toBeNull();
+    const beforeInvalidation = renewedUpdates().length;
+    publishProtectedRoomContextInvalidation(roomId);
+    await vi.waitFor(() => expect(renewedUpdates().length).toBeGreaterThan(
+      beforeInvalidation), { timeout: 3_000 });
+    expect(renewedUpdates().at(-1)).not.toContain("Alice at 14.0, 64.0, -6.0");
+    expect(renewedUpdates().at(-1)).not.toContain("Bob at 22.0, 65.0, -2.0");
+  }, 45_000);
 
   it("requires durable manifest admission and proves a fixture-only second adapter without cross-adapter leakage", async () => {
     const app = createApp();
@@ -1681,6 +2703,80 @@ describe("Shared Realtime room source ingress", () => {
     expect(state.rows[0]?.status).toBe("active");
   });
 
+  it("denies ingress when a public-provider owner has only legacy null-expiry sessions", async () => {
+    const app = createApp();
+    const profileId = "profile:legacy-null-expiry-source-owner";
+    const owner = await signIn(app, profileId, "Legacy Session Owner");
+    const roomId = await createRoom(owner);
+    const created = await createBinding(owner, roomId);
+    await ensureDatabase();
+    await getPool().query(
+      `UPDATE helix_accounts SET provider = 'auth0', updated_at = now() WHERE profile_id = $1`,
+      [profileId],
+    );
+    await getPool().query(
+      `UPDATE helix_account_sessions SET expires_at = NULL WHERE profile_id = $1`,
+      [profileId],
+    );
+    const denied = await request(app)
+      .get(sourcePath(created.binding.binding_id, "status"))
+      .set(ingressHeaderFactory(created.token)(""))
+      .expect(403);
+    expect(denied.body.error).toBe("room_source_owner_policy_revoked");
+  });
+
+  it("admits only the finite native-reviewed Fabric binding for the exact qualification owner and room", async () => {
+    const app = createApp();
+    const profileId = "profile:native-reviewed-ingress";
+    const owner = await signIn(app, profileId, "Native Reviewed Owner");
+    const roomId = await createRoom(owner);
+    const created = await createBinding(owner, roomId, {
+      world_id: `minecraft:integrated-path-sha256:${"a".repeat(64)}`,
+      domain_adapter: "minecraft.fabric_mod.v1",
+      source_label: "Reviewed integrated world",
+    });
+    await ensureDatabase();
+    await getPool().query(`
+      UPDATE helix_room_source_bindings
+      SET native_review_ref = $2, native_review_expires_at = $3
+      WHERE binding_id = $1;
+    `, [created.binding.binding_id, `setup_contract:${crypto.randomUUID()}`,
+      new Date(Date.now() + 20 * 60_000)]);
+    await getPool().query(`
+      UPDATE helix_accounts SET account_type = 'user', provider = 'password'
+      WHERE profile_id = $1;
+    `, [profileId]);
+    vi.stubEnv("HELIX_PUBLIC_ROOMS_EXPERIMENT", "0");
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION", "1");
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION_OWNER", profileId);
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION_ROOM", roomId);
+    const headers = ingressHeaderFactory(created.token);
+    await request(app).get(sourcePath(created.binding.binding_id, "status"))
+      .set(headers("")).expect(200);
+
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION_ROOM",
+      "shared_realtime_room:other");
+    const unavailable = await request(app)
+      .get(sourcePath(created.binding.binding_id, "status"))
+      .set(headers("")).expect(503);
+    expect(unavailable.body.error).toBe("room_source_owner_policy_unavailable");
+    const stillActive = await getPool().query<{ status: string }>(
+      `SELECT status FROM helix_room_source_bindings WHERE binding_id = $1`,
+      [created.binding.binding_id]);
+    expect(stillActive.rows[0]?.status).toBe("active");
+
+    vi.stubEnv("HELIX_NATIVE_REVIEWED_SOURCE_QUALIFICATION_ROOM", roomId);
+    await getPool().query(`
+      UPDATE helix_room_source_bindings
+      SET native_review_expires_at = now() - interval '1 second'
+      WHERE binding_id = $1;
+    `, [created.binding.binding_id]);
+    const expired = await request(app)
+      .get(sourcePath(created.binding.binding_id, "status"))
+      .set(headers("")).expect(403);
+    expect(expired.body.error).toBe("room_source_owner_policy_revoked");
+  });
+
   it("revokes ingress when the binding owner loses every eligible policy path", async () => {
     const app = createApp();
     const owner = await signIn(app, "profile:policy-owner", "Policy Owner");
@@ -1788,7 +2884,8 @@ describe("Shared Realtime room source ingress", () => {
          updated_at = now() WHERE profile_id = $1;`, [profileId]);
     await getPool().query(
       `UPDATE helix_account_sessions SET account_policy = $2::jsonb,
-         updated_at = now() WHERE profile_id = $1 AND status = 'active';`,
+         expires_at = now() + interval '1 hour', updated_at = now()
+         WHERE profile_id = $1 AND status = 'active';`,
       [profileId, JSON.stringify(HELIX_USER_ACCOUNT_POLICY)]);
     vi.stubEnv("HELIX_PUBLIC_ROOMS_EXPERIMENT", "0");
     vi.stubEnv("CASIMIR_DESKTOP_HOST", "1");
@@ -1839,7 +2936,8 @@ describe("Shared Realtime room source ingress", () => {
       ["profile:policy-read-owner"],
     );
     await getPool().query(
-      `UPDATE helix_account_sessions SET account_policy = $2::jsonb, updated_at = now()
+      `UPDATE helix_account_sessions SET account_policy = $2::jsonb,
+         expires_at = now() + interval '1 hour', updated_at = now()
        WHERE profile_id = $1 AND status = 'active';`,
       ["profile:policy-read-owner", JSON.stringify(HELIX_USER_ACCOUNT_POLICY)],
     );

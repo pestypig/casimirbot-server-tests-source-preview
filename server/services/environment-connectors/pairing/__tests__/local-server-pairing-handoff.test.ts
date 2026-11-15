@@ -205,6 +205,77 @@ describe("local Fabric server pairing handoff", () => {
     ), "utf8")).resolves.toBe("/helix pair Z4ZD-X2JJ");
   });
 
+  it("stages an owner-selected integrated world into its game config, never the dedicated profile", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "helix-integrated-pairing-"));
+    roots.push(root);
+    const game = path.join(root, ".minecraft");
+    const world = "Fixture_World - Example Test Save";
+    await mkdir(path.join(game, "config"), { recursive: true });
+    await mkdir(path.join(game, "mods"), { recursive: true });
+    await mkdir(path.join(game, "saves", world), { recursive: true });
+    await writeFile(path.join(game, "mods", "HelixFabricSensor-0.3.0.jar"), "fixture");
+    await writeFile(path.join(game, "saves", world, "level.dat"), "fixture");
+    const store = path.join(root, "@casimirbot", "desktop", "state",
+      "local-minecraft-integrated-world-profiles.json");
+    await mkdir(path.dirname(store), { recursive: true });
+    const dedicated = path.join(root, "dedicated-server");
+    await mkdir(path.join(dedicated, "config"), { recursive: true });
+    await writeFile(path.join(dedicated, "server.properties"), "server-port=25566\n");
+    await writeFile(path.join(path.dirname(store), "local-minecraft-run-profiles.json"),
+      JSON.stringify({ schema: "casimirbot.local_minecraft_run_profiles/2",
+        profiles: [{ owner_profile_id: "profile:owner", run_directory: dedicated,
+          player_game_directory: game, label: "dedicated" }] }));
+    await writeFile(store, JSON.stringify({
+      schema: "casimirbot.local_minecraft_integrated_world_profiles/1",
+      profiles: [{ owner_profile_id: "profile:owner", game_directory: game,
+        world_folder: world }],
+    }));
+    await expect(stageLocalMinecraftServerPairing({
+      workspaceRoot: root, appDataPath: root, ownerProfileId: "profile:owner",
+      command: "/helix pair Z4ZD-X2JJ",
+      expectedIntegratedWorld: { gameDirectory: game, worldFolder: world },
+    })).resolves.toEqual({ status: "server_pairing_inbox_staged" });
+    await expect(readFile(path.join(game, "config",
+      "helix-fabric-sensor.pairing-inbox"), "utf8"))
+      .resolves.toBe("/helix pair Z4ZD-X2JJ");
+    await expect(readFile(path.join(dedicated, "config",
+      "helix-fabric-sensor.pairing-inbox"), "utf8"))
+      .rejects.toMatchObject({ code: "ENOENT" });
+
+    for (const expectedIntegratedWorld of [
+      { gameDirectory: path.join(root, "another-game"), worldFolder: world },
+      { gameDirectory: game, worldFolder: "another-world" },
+    ]) {
+      await expect(stageLocalMinecraftServerPairing({
+        workspaceRoot: root, appDataPath: root, ownerProfileId: "profile:owner",
+        command: "/helix pair H5KF-X2JJ", expectedIntegratedWorld,
+      })).rejects.toMatchObject({ code: "local_server_pairing_root_unavailable" });
+    }
+    await expect(readFile(path.join(game, "config",
+      "helix-fabric-sensor.pairing-inbox"), "utf8"))
+      .resolves.toBe("/helix pair Z4ZD-X2JJ");
+  });
+
+  it("fails closed when the selected integrated world is missing", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "helix-integrated-missing-"));
+    roots.push(root);
+    const store = path.join(root, "@casimirbot", "desktop", "state",
+      "local-minecraft-integrated-world-profiles.json");
+    await mkdir(path.dirname(store), { recursive: true });
+    await writeFile(store, JSON.stringify({
+      schema: "casimirbot.local_minecraft_integrated_world_profiles/1",
+      profiles: [{ owner_profile_id: "profile:owner", game_directory: path.join(root, ".minecraft"),
+        world_folder: "missing" }],
+    }));
+    await expect(stageLocalMinecraftServerPairing({
+      workspaceRoot: root, appDataPath: root, ownerProfileId: "profile:owner",
+      command: "/helix pair Z4ZD-X2JJ",
+    })).rejects.toMatchObject({ code: "local_server_pairing_root_unavailable" });
+    await expect(readFile(path.join(root, "minecraft", "helix-fabric-sensor",
+      "run", "config", "helix-fabric-sensor.pairing-inbox"), "utf8"))
+      .rejects.toMatchObject({ code: "ENOENT" });
+  });
+
   it("rejects a selected server profile outside the fixed Fabric run root", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "helix-server-pairing-"));
     roots.push(root);

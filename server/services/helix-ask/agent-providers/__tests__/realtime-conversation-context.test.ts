@@ -13,6 +13,11 @@ import {
   buildPromptDerivedTheoryExperimentProcedureGatewayCallRequests,
 } from "../prompt-named-tool-requests";
 import { materializeRealtimeConversationContext } from "../realtime-conversation-context";
+import {
+  createLiveAnswerEnvironment,
+  resetLiveAnswerEnvironments,
+  updateLiveAnswerEnvironment,
+} from "../../../situation-room/live-answer-environment-store";
 
 const BADGE_ID = "study.casimir_dp.evidence_map_stage3";
 const COMPARISON_BADGE_ID = "physics.energy.energy_density";
@@ -22,6 +27,7 @@ const bridgeTranscript = (input: {
   transcriptText: string;
   eventRef: string;
   nowMs: number;
+  threadId?: string;
 }) => {
   const observation = buildRealtimeTranscriptObservation({
     realtimeSessionId: "realtime:context-continuity",
@@ -35,7 +41,7 @@ const bridgeTranscript = (input: {
   expect(observation).not.toBeNull();
   return bridgeRealtimeTranscriptToStagePlay({
     realtimeSessionId: "realtime:context-continuity",
-    threadId: "helix-ask:desktop",
+    threadId: input.threadId ?? "helix-ask:desktop",
     providerEventRef: input.eventRef,
     transcriptText: input.transcriptText,
     observation: observation!,
@@ -49,6 +55,48 @@ describe("Realtime conversation context materialization", () => {
     resetStagePlayLiveSourceConversationStoreForTest();
     resetRealtimeStagePlayAskHandoffsForTests();
     resetRealtimeStagePlayContextPacksForTests();
+    resetLiveAnswerEnvironments();
+  });
+
+  it("passes fresh measured room observations to Codex as non-authoritative context", () => {
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const threadId = "helix-ask:room:room:party-a";
+    const environment = createLiveAnswerEnvironment({
+      thread_id: "helix-ask:discord:party-a",
+      created_turn_id: "turn:party",
+      objective: "Observe the Minecraft party",
+      room_id: "room:party-a",
+      source_ids: ["minecraft:party-a"],
+      now,
+    }).environment;
+    updateLiveAnswerEnvironment({
+      environment_id: environment.environment_id,
+      reason: "source_event",
+      line_values: {
+        situation: {
+          value: "Two players reached a village.",
+          evidence_refs: ["world-event:party-village"],
+        },
+      },
+      now,
+    });
+    const question = "Where are we now?";
+    const current = bridgeTranscript({
+      transcriptText: question,
+      eventRef: "provider-event:party-question",
+      nowMs,
+      threadId,
+    });
+    const materialized = materializeRealtimeConversationContext({
+      body: { route_metadata: current.route_metadata },
+      question,
+    });
+    expect(materialized?.trustedMailboxThreadId).toBe(threadId);
+    expect(materialized?.promptLines.join("\n")).toContain("Two players reached a village.");
+    expect(materialized?.promptLines.join("\n")).toContain("world-event:party-village");
+    expect(materialized?.promptLines.join("\n")).toContain("non-authoritative");
+    expect(materialized?.audit.answer_authority).toBe(false);
   });
 
   it("retains a prior subject for Codex while keeping raw conversation out of the handoff and audit", () => {

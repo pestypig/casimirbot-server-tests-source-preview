@@ -22,17 +22,22 @@ import { hasSelectedCapabilityObservation } from "../services/helix-ask/runtime-
 import { runHelixCapabilityLaneOneShotRequests } from "../services/helix-ask/capability-lanes/one-shot-runner";
 
 describe("Research Library enrichment gateway", () => {
-  it("is developer-visible, user-locked, mutating, and non-terminal", () => {
+  it("is available to both account types, profile-scoped, mutating, and non-terminal", () => {
     const developer = listWorkstationGatewayCapabilities({ mode: "act", accountType: "developer" });
+    const user = listWorkstationGatewayCapabilities({ mode: "act", accountType: "user" });
     const manifest = developer.capabilities.find(
       (candidate) => candidate.capability_id === HELIX_RESEARCH_LIBRARY_APPLY_EVIDENCE_ENRICHMENT_CAPABILITY,
     );
+    expect(user.capabilities.some((candidate) =>
+      candidate.capability_id === HELIX_RESEARCH_LIBRARY_APPLY_EVIDENCE_ENRICHMENT_CAPABILITY,
+    )).toBe(true);
     expect(manifest).toMatchObject({
       mode: "act",
       mutating: true,
       permission_profile_required: "act",
       terminal_eligible: false,
       post_tool_model_step_required: true,
+      safety_tags: expect.arrayContaining(["profile_scoped", "non_terminal"]),
     });
     expect(resolveHelixWorkstationCapabilityAccess(
       buildHelixAccountCapabilityPolicy("user"),
@@ -40,7 +45,7 @@ describe("Research Library enrichment gateway", () => {
         capability_id: HELIX_RESEARCH_LIBRARY_APPLY_EVIDENCE_ENRICHMENT_CAPABILITY,
         permission_profile_required: "act",
       },
-    )).toMatchObject({ state: "locked", reason: "capability_outside_account_policy" });
+    )).toMatchObject({ state: "available", reason: null });
   });
 
   it("persists an admitted proposal as observation-only evidence requiring model re-entry", async () => {

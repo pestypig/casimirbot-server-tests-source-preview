@@ -42,10 +42,12 @@ describe.skipIf(process.platform !== "win32")("real lifecycle orchestration with
       storePath: isolatedProfileStore,
       appDataPath: process.env.APPDATA,
     });
-    expect(ports.server).toHaveBeenCalledWith({ runDirectory: selection.runDirectory, address: input.request.address, signal: undefined });
+    expect(ports.server).toHaveBeenCalledWith({ runDirectory: selection.runDirectory,
+      address: input.request.address, signal: expect.any(AbortSignal) });
     expect(ports.server.mock.invocationCallOrder[0]).toBeLessThan(ports.exec.mock.invocationCallOrder[0]);
     expect(ports.exec.mock.calls[0][1]).toEqual(expect.arrayContaining(["-Mta", "-PlayerGameDirectory", selection.playerGameDirectory]));
     expect(ports.exec.mock.calls[0][2].windowsHide).toBe(true);
+    expect(ports.exec.mock.calls[0][2].signal).toBe(ports.server.mock.calls[0][0].signal);
   });
   it("does not start a server with only the client lifecycle permission", async () => {
     await expect(executeMinecraftFabricLoopbackLifecycle({ ...input, allowServerStartup: false })).resolves.toEqual(receipt);
@@ -67,5 +69,20 @@ describe.skipIf(process.platform !== "win32")("real lifecycle orchestration with
     await expect(executeMinecraftFabricLoopbackLifecycle(input)).rejects.toMatchObject({ code: "minecraft_local_lifecycle_unavailable",
       message: "minecraft_local_lifecycle_unavailable", serverObservation: observation });
     expect(ports.server).toHaveBeenCalledOnce(); expect(ports.exec).toHaveBeenCalledOnce();
+  });
+  it("returns a typed partial server result when the client exceeds the MCP budget", async () => {
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+    try {
+      ports.exec.mockImplementation((_file, _args, _options, callback) => {
+        deadline.abort();
+        callback(new Error("client still starting"));
+      });
+      await expect(executeMinecraftFabricLoopbackLifecycle(input)).rejects.toMatchObject({
+        code: "minecraft_local_lifecycle_timeout", statusCode: 504,
+        serverObservation: observation,
+      });
+      expect(ports.server).toHaveBeenCalledOnce();
+    } finally { timeout.mockRestore(); }
   });
 });

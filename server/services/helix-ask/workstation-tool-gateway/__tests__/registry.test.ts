@@ -1,3 +1,4 @@
+import * as theoryReflection from "../../theory-context-reflection-tool";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HELIX_WORKSPACE_OS_STATUS_CAPABILITY } from "../../workspace-os-status-intent";
 import { HELIX_THEORY_CONTEXT_REFLECTION_CAPABILITY } from "../../theory-congruence/capability-contract";
@@ -5439,12 +5440,28 @@ describe("Helix workstation tool gateway", () => {
       },
     });
     const observation = result.observation as {
-      selected_chunks?: Array<{ text_excerpt?: string; citation_ref?: string }>;
+      source_pdf_ref?: string;
+      selected_chunks?: Array<{
+        text_excerpt?: string;
+        citation_ref?: string;
+        source_text_ref?: string;
+        page_start?: number;
+        char_start?: number;
+        char_end?: number;
+      }>;
     };
     expect(observation.selected_chunks?.[0]?.text_excerpt).toContain(
       "electron density",
     );
-    expect(observation.selected_chunks?.[0]?.citation_ref).toBe("paper#page=1");
+    expect(observation.source_pdf_ref).toMatch(/^artifact:\/\/scholarly-full-text\/[a-f0-9]{64}$/);
+    const citationRef = `${observation.source_pdf_ref}#page=1&char=0-197`;
+    expect(observation.selected_chunks?.[0]).toMatchObject({
+      page_start: 1,
+      char_start: 0,
+      char_end: 197,
+      citation_ref: citationRef,
+      source_text_ref: citationRef,
+    });
   });
 
   it("derives a canonical PDF URL from a bare old-style arXiv paper result id", async () => {
@@ -6570,6 +6587,23 @@ describe("Helix workstation tool gateway", () => {
         assistant_answer: false,
         raw_content_included: false,
       },
+    });
+  });
+
+  it("handles theory reflection without optional calculator payloads", async () => {
+    const receipt = theoryReflection.runAskLevelTheoryContextReflectionTool({
+      turnId: "test:optional-calculator-payloads", prompt: "Review the available context.",
+    });
+    const { calculatorPayloads: _omitted, ...evidenceForAsk } = receipt.reflectionV1.evidenceForAsk;
+    vi.spyOn(theoryReflection, "runAskLevelTheoryContextReflectionTool").mockReturnValue({
+      ...receipt, reflectionV1: { ...receipt.reflectionV1, evidenceForAsk },
+    });
+    const result = await callWorkstationGatewayCapability({
+      agentRuntime: "codex", mode: "read", capabilityId: THEORY_CONTEXT_REFLECTION_CAPABILITY,
+      arguments: { prompt: "Review the available context." }, turnId: "test:optional-calculator-payloads",
+    });
+    expect(result).toMatchObject({ ok: true, terminal_eligible: false, post_tool_model_step_required: true,
+      observation: { calculator_payloads: [], terminal_eligible: false, assistant_answer: false },
     });
   });
 

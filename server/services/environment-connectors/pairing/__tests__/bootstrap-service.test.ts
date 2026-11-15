@@ -1,6 +1,11 @@
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensureDatabase, getPool, resetDbClient } from "../../../../db/client";
+import { withSharedRealtimeRoomTransaction } from
+  "../../../helix-ask/realtime-room/room-store/database";
+import { createSharedRealtimeRoomSourceBindingWithoutCredential,
+  persistSharedRealtimeRoomSourceCredentialForTrustedClaim } from
+  "../../../helix-ask/realtime-room/source-link-store";
 import {
   ConnectorBootstrapPairingError,
   createConnectorBootstrapPairing,
@@ -8,9 +13,14 @@ import {
   redeemConnectorBootstrapPairing,
   unpairConnectorBootstrapBinding,
 } from "../bootstrap-service";
+import { configurePrivateSourceIngressGrantReader,
+  readPrivateSourceIngressGrantByOwner, reviewedIntegratedWorldId } from
+  "../../../shared-live-room-control/private-source-ingress-grant";
 
 const PROFILE_ID = "profile:bootstrap-pairing-owner";
 const ROOM_ID = "shared_realtime_room:bootstrap-pairing";
+const REVIEWED_WORLD_DIRECTORY =
+  "C:\\FixtureGames\\Minecraft\\saves\\Fixture_World - Example Test Save";
 
 const sourcePluginConfig = (
   config: Awaited<ReturnType<typeof redeemConnectorBootstrapPairing>>["pluginConfig"],
@@ -43,6 +53,34 @@ const seed = async (): Promise<void> => {
 };
 
 describe("connector bootstrap pairing", () => {
+  it("does not alias same-named saves in separate game directories", () => {
+    expect(reviewedIntegratedWorldId(
+      "C:\\FixtureGames\\Minecraft\\saves\\fixture-world",
+    )).toBe(
+      "minecraft:integrated-path-sha256:548e1d58ed1bbc440f8f43f5b2b6fc20aabf5eb924baea8620434070dc590b81",
+    );
+    expect(reviewedIntegratedWorldId(REVIEWED_WORLD_DIRECTORY)).toBe(
+      reviewedIntegratedWorldId(REVIEWED_WORLD_DIRECTORY.toLowerCase()
+        .replace(/\\/gu, "/") + "/"));
+    expect(reviewedIntegratedWorldId(REVIEWED_WORLD_DIRECTORY)).toBe(
+      "minecraft:integrated-path-sha256:d0b1599b4ec7de8ca53b595e44c917fd568df97842ee2a9d18f78068fcd84bbb");
+    expect(reviewedIntegratedWorldId(REVIEWED_WORLD_DIRECTORY)).not.toBe(
+      reviewedIntegratedWorldId(
+        "C:\\isolated\\.minecraft\\saves\\Fixture_World - Example Test Save"));
+  });
+
+  it("rejects a native grant whose save path does not match its reviewed folder", async () => {
+    configurePrivateSourceIngressGrantReader(async () => ({
+      expiresAtMs: Date.now() + 60_000,
+      worldFolder: "fixture-world",
+      worldDirectory: "C:\\Minecraft\\saves\\different-save",
+    }));
+    await expect(readPrivateSourceIngressGrantByOwner({
+      profileRef: PROFILE_ID, mcpClientRef: null, roomRef: ROOM_ID,
+      adapter: "minecraft.fabric_mod.v1",
+    })).resolves.toBeNull();
+  });
+
   beforeEach(async () => {
     vi.stubEnv(
       "DATABASE_URL",
@@ -55,8 +93,82 @@ describe("connector bootstrap pairing", () => {
   });
 
   afterEach(async () => {
+    configurePrivateSourceIngressGrantReader(null);
     await resetDbClient();
     vi.unstubAllEnvs();
+  });
+
+  it("refuses a reviewed Fabric pairing code after its source review ends", async () => {
+    let reviewCurrent = true;
+    configurePrivateSourceIngressGrantReader(async input =>
+      reviewCurrent && input.profileRef === PROFILE_ID &&
+      input.roomRef === ROOM_ID && input.mcpClientRef === null
+        ? { expiresAtMs: Date.now() + 3_600_000,
+          worldFolder: "Fixture_World - Example Test Save",
+          worldDirectory: REVIEWED_WORLD_DIRECTORY } : null);
+    const created = await createConnectorBootstrapPairing({
+      roomId: ROOM_ID,
+      ownerProfileId: PROFILE_ID,
+      purpose: "create",
+      worldId: "minecraft:caller-supplied-world",
+      domainAdapter: "minecraft.fabric_mod.v1",
+      sourceLabel: "Reviewed Fabric sensor",
+      credentialTtlMs: 3_600_000,
+      requiresCurrentSourceReview: true,
+      idempotencyKey: "reviewed-fabric-pairing-code",
+    });
+    expect(created.pairing.world_id).toBe(reviewedIntegratedWorldId(
+      REVIEWED_WORLD_DIRECTORY));
+    expect(created.pairing.world_id).toMatch(/^minecraft:integrated-path-sha256:/u);
+    const bindingIdentity = await getPool().query<{ source_id: string }>(
+      `SELECT source_id FROM helix_room_source_bindings WHERE binding_id = $1`,
+      [created.pairing.binding_id]);
+    await expect(withSharedRealtimeRoomTransaction(db =>
+      persistSharedRealtimeRoomSourceCredentialForTrustedClaim({
+        bindingId: created.pairing.binding_id, roomId: ROOM_ID,
+        sourceId: bindingIdentity.rows[0]!.source_id,
+        ownerProfileId: PROFILE_ID, purpose: "create",
+        credentialTtlMs: 60_000,
+        expectedWorldId: reviewedIntegratedWorldId(
+          "C:\\isolated\\.minecraft\\saves\\Fixture_World - Example Test Save"),
+      }, db))).rejects.toMatchObject({ code: "room_source_identity_mismatch" });
+    const nonce = crypto.randomBytes(32).toString("base64url");
+    const redeem = () => redeemConnectorBootstrapPairing({
+      pairingCode: created.pairingCode,
+      redemptionNonce: nonce,
+      domainAdapter: "minecraft.fabric_mod.v1",
+      connectorKind: "minecraft.fabric_mod.v1",
+      connectorVersion: "0.1.0",
+      observedWorldFolder: "Fixture_World - Example Test Save",
+      pairingEndpoint: "http://localhost:1522/api/environment-connectors/v1/pairing/redeem",
+    });
+    reviewCurrent = false;
+    await expect(redeem()).rejects.toMatchObject({
+      code: "connector_pairing_forbidden", statusCode: 403,
+    });
+    const before = await getPool().query<{ status: string }>(
+      `SELECT status FROM helix_connector_pairing_codes WHERE pairing_id = $1`,
+      [created.pairing.pairing_id]);
+    expect(before.rows[0]?.status).toBe("pending");
+    const credentials = await getPool().query<{ credential_id: string }>(
+      `SELECT credential_id FROM helix_room_source_credentials WHERE binding_id = $1`,
+      [created.pairing.binding_id]);
+    expect(credentials.rows).toHaveLength(0);
+
+    reviewCurrent = true;
+    await expect(redeemConnectorBootstrapPairing({
+      pairingCode: created.pairingCode, redemptionNonce: nonce,
+      domainAdapter: "minecraft.fabric_mod.v1",
+      connectorKind: "minecraft.fabric_mod.v1", connectorVersion: "0.1.0",
+      observedWorldFolder: "another-world",
+      pairingEndpoint: "http://localhost:1522/api/environment-connectors/v1/pairing/redeem",
+    })).rejects.toMatchObject({ code: "connector_pairing_identity_mismatch" });
+    const accepted = await redeem();
+    expect(accepted.replayed).toBe(false);
+    reviewCurrent = false;
+    await expect(redeem()).rejects.toMatchObject({
+      code: "connector_pairing_forbidden", statusCode: 403,
+    });
   });
 
   it("replaces a revoked Fabric sensing binding in the same room and world without action credentials", async () => {
@@ -117,6 +229,43 @@ describe("connector bootstrap pairing", () => {
       domain_adapter: "minecraft.fabric_mod.v1",
       status: "active",
     });
+  });
+
+  it("replaces an unclaimed Fabric source with a private local pairing", async () => {
+    const unclaimed = await createSharedRealtimeRoomSourceBindingWithoutCredential({
+      roomId: ROOM_ID, ownerProfileId: PROFILE_ID,
+      worldId: "minecraft:pending-local-shelter-source",
+      domainAdapter: "minecraft.fabric_mod.v1",
+      sourceLabel: "Pending local shelter sensor",
+    });
+    expect(unclaimed.status).toBe("pending_credential_claim");
+
+    const created = await createOrRecoverReadOnlyFabricSourcePairing({
+      roomId: ROOM_ID, ownerProfileId: PROFILE_ID,
+      bindingId: unclaimed.binding_id, credentialTtlMs: 3_600_000,
+      idempotencyKey: "pending-local-shelter-handoff",
+    });
+    expect(created.pairing).toMatchObject({
+      purpose: "create", domain_adapter: "minecraft.fabric_mod.v1",
+      world_id: unclaimed.world_id,
+      command_credential_requested: false, action_credential_requested: false,
+    });
+    expect(created.pairing.binding_id).not.toBe(unclaimed.binding_id);
+    const replacement = await redeemConnectorBootstrapPairing({
+      pairingCode: created.pairingCode,
+      redemptionNonce: crypto.randomBytes(32).toString("base64url"),
+      domainAdapter: "minecraft.fabric_mod.v1",
+      connectorKind: "minecraft.fabric_mod.v1",
+      connectorVersion: "0.4.17",
+      pairingEndpoint: "http://localhost:1522/api/environment-connectors/v1/pairing/redeem",
+    });
+    expect(replacement.binding).toMatchObject({
+      room_id: ROOM_ID, world_id: unclaimed.world_id, status: "active",
+    });
+    const original = await getPool().query<{ credential_id: string }>(
+      `SELECT credential_id FROM helix_room_source_credentials WHERE binding_id = $1`,
+      [unclaimed.binding_id]);
+    expect(original.rows).toHaveLength(0);
   });
 
   it("creates, idempotently redeems, rotates, and self-revokes a canonical source binding", async () => {

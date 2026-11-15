@@ -1,0 +1,46 @@
+{
+  "schema": "casimirbot.companion_dispatch_test_source_candidate.v1",
+  "observed_at": "2026-11-14T23:45:03.385762+00:00",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "source_identity": "Exact dirty working-tree bytes, not a clean build of the base commit",
+  "public_base_head": "0ec26aaf9bfc3bae6ad486b214fa272c2933773e",
+  "files": [
+    {
+      "path": "server/services/environment-connectors/resident-control/__tests__/companion-resident-effect-dispatcher.test.ts",
+      "canonical_sha256": "a191b1b0585dac2179bb8e37eda02067b52d3d4f4ccfd02c7b8600e7b762d234",
+      "export_sha256": "a191b1b0585dac2179bb8e37eda02067b52d3d4f4ccfd02c7b8600e7b762d234",
+      "bytes": 12239,
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "rights_review": "Selected first-party authored test under the existing owner-authorized MIT source policy; external packages are not bundled.",
+  "fixture_review": [
+    "Profile, account, device, task, world, player and evidence values are synthetic labels; executable/package/payload hashes are repeated-character fixtures.",
+    "Fixed UUIDs are local in-memory setup-contract fixture keys, not bearer credentials or live room/account records.",
+    "Only newly allocated OS temporary directories are created and removed by the test; no game server, provider, network or real profile is used.",
+    "Assertions exercise stop races, duplicate dispatch, uncertain-effect reconciliation, owner revocation, stale source and wrong live world/companion/incarnation. Mock measured outcomes are not game evidence."
+  ],
+  "omitted_first_party_dependencies": [
+    "server/services/local-supervisor/setup-contract-store.ts",
+    "server/services/environment-connectors/resident-control/companion-resident-session.ts",
+    "server/services/environment-connectors/resident-control/companion-resident-effect-ledger.ts",
+    "server/services/environment-connectors/resident-control/companion-resident-effect-dispatcher.ts"
+  ],
+  "external_dependencies": [
+    "Node.js built-ins",
+    "vitest"
+  ],
+  "qualification": {
+    "canonical_boundary_tests": 51,
+    "receipt": "companion-compiler-investigation-review.json",
+    "syntax_and_scan": "Exact parity and syntax pass; bounded full proposed-tree and reachable-public-history scan contains 173 exact previously adjudicated matches and no new/changed-file matches.",
+    "full_program_typecheck": "not qualified; broader failure remains open"
+  },
+  "limits": [
+    "Not a standalone runnable suite. Dependent first-party implementation and test setup are omitted.",
+    "Synthetic source tests do not establish installed, live authorization or game-action safety.",
+    "No private history, runtime, profiles or third-party package bytes exported."
+  ],
+  "published": false,
+  "source_frozen": false
+}

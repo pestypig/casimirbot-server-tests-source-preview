@@ -5,7 +5,7 @@ import { migration087 } from "../../../db/migrations/087_pairing_ledger";
 import { PairingLedgerRepository, createNativePairingLedgerRepository } from "../pairing-ledger-repository";
 import { createPairingLedgerRow, pairingApprovalSchema, acceptPairingLedgerRow, revokePairingLedgerRow } from "../pairing-ledger-contract";
 import { PairingTransitionService } from "../pairing-transition-service";
-import { PairingInvitationService } from "../pairing-invitation-service";
+import { PairingInvitationError, PairingInvitationService } from "../pairing-invitation-service";
 import { commitEmbeddedPairingReplacement } from "../embedded-pairing-replacement-commit";
 
 const pools: Array<{ end(): Promise<void> }> = [];
@@ -70,6 +70,31 @@ describe("human-approved invitation issuance through encrypted persistence", () 
     h.time(302);
     expect(await h.service.issue("fixture-human", request)).toMatchObject({ invitation: null, pairing: { state: "accepted", revision: 2 } });
     expect(JSON.stringify(accepted)).not.toContain(recovered.invitation!.secret);
+  });
+  it("rechecks a setup-contract pairing before private pickup and later recovery", async () => {
+    const h = await fixture();
+    const privateRequest = { ...request, environment: null,
+      invitationDelivery: "private_mcp" as const };
+    const issued = await new PairingInvitationService(h.repo, async () => ({
+      approval: { ...row().approval, environment: null,
+        invitationDelivery: "private_mcp" as const },
+      consentReceiptId: `pairing_consent:${"c".repeat(64)}`,
+    }), () => at(0)).issue("fixture-human", privateRequest);
+    let current = false;
+    const transitions = new PairingTransitionService(h.repo, {
+      destination: async () => actor, humanOwner: async () => actor.profileId,
+      verifyCurrent: async () => {
+        if (!current) throw new Error("setup_contract_pairing_not_current");
+      },
+    }, () => at(1));
+    await expect(transitions.acceptPrivate("fixture-task", issued.pairing.id))
+      .rejects.toThrow("setup_contract_pairing_not_current");
+    current = true;
+    expect(await transitions.acceptPrivate("fixture-task", issued.pairing.id))
+      .toMatchObject({ state: "accepted" });
+    current = false;
+    await expect(transitions.recover("fixture-task", issued.pairing.id))
+      .rejects.toThrow("setup_contract_pairing_not_current");
   });
 });
 
@@ -147,6 +172,45 @@ describe("unique accepted pairing recovery without an invitation or pairing ID",
     await expect(first.recoverUniqueAccepted("fixture-provider", "fixture-chat"))
       .rejects.toThrow("pairing_recovery_ambiguous");
     await expect(service(h, actor, 28800).recoverUniqueAccepted("fixture-provider", "fixture-chat"))
+      .rejects.toThrow("pairing_recovery_not_found");
+  });
+
+  it("ignores an accepted row whose setup contract is no longer current", async () => {
+    const h = await fixture();
+    await accepted(h, "fixture-old-contract");
+    await accepted(h, "fixture-current-contract");
+    const guarded = new PairingTransitionService(h.repo, {
+      destination: async () => actor, humanOwner: async () => actor.profileId,
+      verifyCurrent: async (_credential, pairing) => {
+        if (pairing.id === "fixture-old-contract")
+          throw new PairingInvitationError("setup_contract_pairing_not_current", 409);
+      },
+    }, () => at(2));
+    expect(await guarded.recoverUniqueAccepted("fixture-provider", "fixture-chat"))
+      .toMatchObject({ id: "fixture-current-contract", state: "accepted" });
+  });
+
+  it("fails closed when a candidate's current authority cannot be read", async () => {
+    const h = await fixture();
+    await accepted(h, "fixture-domain-outage");
+    const guarded = new PairingTransitionService(h.repo, {
+      destination: async () => actor, humanOwner: async () => actor.profileId,
+      verifyCurrent: async () => { throw new Error("domain_unavailable"); },
+    }, () => at(2));
+    await expect(guarded.recoverUniqueAccepted("fixture-provider", "fixture-chat"))
+      .rejects.toThrow("domain_unavailable");
+  });
+
+  it("reports no recoverable pairing when the only accepted row lost contract authority", async () => {
+    const h = await fixture();
+    await accepted(h, "fixture-stale-only");
+    const guarded = new PairingTransitionService(h.repo, {
+      destination: async () => actor, humanOwner: async () => actor.profileId,
+      verifyCurrent: async () => {
+        throw new PairingInvitationError("setup_contract_pairing_not_current", 409);
+      },
+    }, () => at(2));
+    await expect(guarded.recoverUniqueAccepted("fixture-provider", "fixture-chat"))
       .rejects.toThrow("pairing_recovery_not_found");
   });
 

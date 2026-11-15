@@ -331,6 +331,25 @@ describe("stage-play output lane reducer", () => {
     }
   });
 
+  it.each([
+    ["stage_play_prediction_hypothesis", "rehearsal"],
+    ["stage_play_prediction_validation", "validation"],
+  ] as const)("routes an explicit %s reference without prediction tags", (kind, laneId) => {
+    const graph = graphFixture([badge({
+      id: "observation.prediction-ref",
+      title: "A bounded forecast observation",
+      kind: "compact_observation",
+      tags: [],
+      sourceRefs: [{ kind, id: `${kind}:test` }],
+      evidenceRefs: [`${kind}:test`],
+    })]);
+    const projection = buildStagePlayOutputLaneProjectionV1({ graph });
+    const lane = projection.lanes.find((entry) => entry.lineKey === "rehearsal");
+    expect(lane).toMatchObject({ laneId, lineUpdateAllowed: false, assistant_answer: false });
+    expect(lane?.text).toContain("A bounded forecast observation");
+    expect(buildStagePlayLiveAnswerLineValuesV1(projection).rehearsal).toBeUndefined();
+  });
+
   it("builds Live Interpretation line values without writing checkpoint-only outputs", () => {
     const projection = buildStagePlayOutputLaneProjectionV1({ graph: graphFixture() });
     const lineValues = buildStagePlayLiveAnswerLineValuesV1(projection);

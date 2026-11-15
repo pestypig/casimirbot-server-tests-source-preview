@@ -193,6 +193,30 @@ afterEach(async () => {
 });
 
 describe("SharedLiveRoomBindingStore", () => {
+  it("reads only the exact owner's live credential without a token", async () => {
+    const pool = await createPool(); await seedBase(pool);
+    const store = new SharedLiveRoomBindingStore(pool);
+    await pool.query(`INSERT INTO helix_room_source_credentials
+      (credential_id, binding_id, token_hash, token_prefix, status,
+       created_at, expires_at)
+      VALUES ('credential:current', $1, 'hash:current', 'prefix:current',
+        'active', $2, $3)`, [SOURCE_BINDING_ID, NOW,
+      "2026-07-27T20:00:00.000Z"]);
+    const read = (ownerProfileId = OWNER_PROFILE_ID,
+      now = NOW) => store.readCurrentSourceCredentialState({
+      roomId: ROOM_ID, bindingId: SOURCE_BINDING_ID, ownerProfileId, now });
+    expect(await read()).toEqual({ bindingId: SOURCE_BINDING_ID,
+      active: true, expiresAtMs: Date.parse("2026-07-27T20:00:00.000Z") });
+    expect(JSON.stringify(await read())).not.toContain("hash:current");
+    expect(await read(OTHER_PROFILE_ID)).toBeNull();
+    expect(await read(OWNER_PROFILE_ID, "2026-07-28T00:00:00.000Z"))
+      .toBeNull();
+    await pool.query(`UPDATE helix_room_source_credentials
+      SET status = 'revoked', revoked_at = $1 WHERE binding_id = $2`,
+      [NOW, SOURCE_BINDING_ID]);
+    expect(await read()).toBeNull();
+  });
+
   it("discovers candidates in a retained indexed history without truncating before eligibility checks", async () => {
     const pool = await createPool(); await seedBase(pool);
     const store = new SharedLiveRoomBindingStore(pool);
@@ -1152,6 +1176,7 @@ describe("SharedLiveRoomBindingStore", () => {
         expect(claim).toMatchObject({
           bindingId: SOURCE_BINDING_ID,
           roomId: ROOM_ID,
+          domainAdapter: "minecraft.paper_plugin.v1",
           sourceId: "source:room-ingress:observer",
           ownerProfileId: OWNER_PROFILE_ID,
           credentialTtlMs: 123_456,
@@ -1233,6 +1258,47 @@ describe("SharedLiveRoomBindingStore", () => {
       statusCode: 410,
     });
     expect(consumedAfterClose).toBe(false);
+  });
+
+  it("reissues a pending Fabric source handle with the exact claim identity", async () => {
+    const pool = await createPool();
+    await seedBase(pool);
+    await pool.query(
+      `UPDATE helix_room_source_bindings SET domain_adapter = $2
+       WHERE binding_id = $1`,
+      [SOURCE_BINDING_ID, "minecraft.fabric_mod.v1"],
+    );
+    const store = new SharedLiveRoomBindingStore(pool);
+    const first = await store.createCredentialDeliveryHandle({
+      bindingId: SOURCE_BINDING_ID, ownerProfileId: OWNER_PROFILE_ID,
+      purpose: "create", now: NOW,
+    });
+    const replacement = await store.createCredentialDeliveryHandle({
+      bindingId: SOURCE_BINDING_ID, ownerProfileId: OWNER_PROFILE_ID,
+      purpose: "create", now: NOW,
+    });
+    expect(replacement.deliveryHandle).not.toBe(first.deliveryHandle);
+    await expect(store.claimCredentialDeliveryHandle({
+      ownerProfileId: OWNER_PROFILE_ID, deliveryHandle: first.deliveryHandle,
+      now: NOW, consume: async () => undefined,
+    })).rejects.toMatchObject({ code: "credential_delivery_not_claimable" });
+    const observed: Array<{
+      roomId: string; bindingId: string; domainAdapter: string;
+      ownerProfileId: string; purpose: string;
+    }> = [];
+    await store.claimCredentialDeliveryHandle({
+      ownerProfileId: OWNER_PROFILE_ID,
+      deliveryHandle: replacement.deliveryHandle, now: NOW,
+      consume: async (claim) => {
+        observed.push({ roomId: claim.roomId, bindingId: claim.bindingId,
+          domainAdapter: claim.domainAdapter,
+          ownerProfileId: claim.ownerProfileId, purpose: claim.purpose });
+      },
+    });
+    expect(observed).toEqual([{ roomId: ROOM_ID,
+      bindingId: SOURCE_BINDING_ID,
+      domainAdapter: "minecraft.fabric_mod.v1",
+      ownerProfileId: OWNER_PROFILE_ID, purpose: "create" }]);
   });
 
   it("refuses chat selection owned by another profile without revealing it", async () => {

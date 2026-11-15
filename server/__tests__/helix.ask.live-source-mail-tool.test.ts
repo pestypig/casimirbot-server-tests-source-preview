@@ -2820,11 +2820,19 @@ describe("live-source mail live environment tools", () => {
     const readPayload = readObservation.observation as any;
     expect(readObservation.summary).toContain("processed live-source packet");
     expect(readObservation.producedRefs).toContain(processPayload.packets[0].packetId);
+    expect(readPayload.goalContextUpdateRefs.length).toBeGreaterThan(0);
     expect(readObservation.artifactRefs).toMatchObject({
       processedPacketIds: expect.arrayContaining([processPayload.packets[0].packetId]),
+      goalContextUpdateIds: readPayload.goalContextUpdateRefs,
       wakeRequestId: "stage_play_mail_wake:test-read",
       askTurnId: "ask:test-read",
     });
+    expect(readObservation.producedRefs).toEqual(
+      expect.arrayContaining(readPayload.goalContextUpdateRefs),
+    );
+    expect(readObservation.evidence_refs).toEqual(
+      expect.arrayContaining(readPayload.goalContextUpdateRefs),
+    );
     expect(readPayload.packets.map((packet: any) => packet.packetId)).toContain(processPayload.packets[0].packetId);
     expect(readPayload.missingRawMailIds).toEqual([]);
     expect(readPayload.fallbackTool).toBeNull();

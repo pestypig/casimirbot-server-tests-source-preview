@@ -8,6 +8,7 @@ import { ManagedAiCheckoutClaimError } from
   "../../services/helix-account/managed-ai-checkout-store";
 
 const SECRET = "whsec_managed_ai_test_only";
+const LIVE_SECRET = "whsec_managed_ai_live_fixture";
 const NOW = new Date("2026-10-10T12:00:00Z");
 const timestamp = Math.floor(NOW.getTime() / 1000);
 const event = (type: string, item: Record<string, unknown>,
@@ -17,6 +18,9 @@ const event = (type: string, item: Record<string, unknown>,
 });
 const signature = (raw: string) =>
   `t=${timestamp},v1=${createHmac("sha256", SECRET)
+    .update(`${timestamp}.${raw}`).digest("hex")}`;
+const liveSignature = (raw: string) =>
+  `t=${timestamp},v1=${createHmac("sha256", LIVE_SECRET)
     .update(`${timestamp}.${raw}`).digest("hex")}`;
 const fixture = (enabled = true) => {
   const reconcileRecordedCheckout = vi.fn(async (_id: string) => ({
@@ -48,6 +52,43 @@ const fixture = (enabled = true) => {
 };
 
 describe("isolated managed-AI Stripe wakeup", () => {
+  it("keeps an explicitly composed live destination separate from test events", async () => {
+    const reconcileRecordedCheckout = vi.fn(async () => ({
+      termId: "managed_ai:stripe_invoice:in_livePaid123",
+      state: "active", newlyIssued: true,
+    }));
+    const reconcileClaimedSubscription = vi.fn(async () => ({
+      state: "suspended" as const, pausedTerms: 1,
+    }));
+    const reconcileCharge = vi.fn(async () => ({
+      state: "suspended" as const, pausedTerms: 1,
+    }));
+    const app = express();
+    app.use("/api/managed-ai/stripe/live-webhook",
+      express.raw({ type: "application/json" }),
+      createManagedAiStripeWebhookRouter({
+        mode: "live", enabled: () => true, isDomainRuntime: () => true,
+        secret: LIVE_SECRET, now: () => NOW,
+        reconciler: { reconcileRecordedCheckout,
+          reconcileClaimedSubscription, reconcileCharge },
+      }));
+    const send = (raw: string, signedWithLive = true) => request(app)
+      .post("/api/managed-ai/stripe/live-webhook")
+      .set("Content-Type", "application/json")
+      .set("Stripe-Signature", signedWithLive ? liveSignature(raw) : signature(raw))
+      .send(raw);
+    const live = event("checkout.session.completed", {
+      object: "checkout.session", id: "cs_live_aiPlan123",
+    }, true);
+    await send(live, false).expect(400);
+    await send(event("checkout.session.completed", {
+      object: "checkout.session", id: "cs_test_aiPlan123",
+    })).expect(202);
+    await send(live).expect(200);
+    expect(reconcileRecordedCheckout).toHaveBeenCalledExactlyOnceWith(
+      "cs_live_aiPlan123");
+  });
+
   it("is closed by default and rejects an invalid signature", async () => {
     const app = express();
     app.use("/api/managed-ai/stripe/webhook",
@@ -99,6 +140,31 @@ describe("isolated managed-AI Stripe wakeup", () => {
     })).expect(200);
     expect(reconcileCharge).toHaveBeenCalledTimes(2);
     expect(reconcileCharge).toHaveBeenCalledWith("ch_aiPaid123");
+  });
+
+  it("handles every selected sandbox destination event type", async () => {
+    const { send, reconcileClaimedSubscription,
+      reconcileCharge } = fixture();
+    for (const type of ["invoice.paid", "invoice.payment_succeeded",
+      "invoice.payment_failed"]) {
+      await send(event(type, { object: "invoice", id: "in_aiPaid123",
+        parent: { subscription_details: { subscription: "sub_aiOwner123" } },
+      })).expect(200);
+    }
+    for (const type of ["customer.subscription.updated",
+      "customer.subscription.deleted", "customer.subscription.paused",
+      "customer.subscription.resumed"]) {
+      await send(event(type, { object: "subscription",
+        id: "sub_aiOwner123" })).expect(200);
+    }
+    await send(event("charge.refunded", {
+      object: "charge", id: "ch_aiPaid123",
+    })).expect(200);
+    await send(event("charge.dispute.created", {
+      object: "dispute", id: "dp_aiPaid123", charge: "ch_aiPaid123",
+    })).expect(200);
+    expect(reconcileClaimedSubscription).toHaveBeenCalledTimes(7);
+    expect(reconcileCharge).toHaveBeenCalledTimes(2);
   });
 
   it("retries early Checkout but ignores unclaimed subscriptions and live events", async () => {

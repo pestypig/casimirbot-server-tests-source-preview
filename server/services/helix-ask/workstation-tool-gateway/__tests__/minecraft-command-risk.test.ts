@@ -15,6 +15,9 @@ describe("Minecraft command risk canonicalization", () => {
     "data get entity @s Pos",
     "scoreboard players get @s deaths",
     "locate structure minecraft:stronghold",
+    "execute if block 12 70 -4 minecraft:stone",
+    "execute unless block ~ ~-1 ~ modded:basalt[axis=y]",
+    "execute in minecraft:overworld run execute if block 12 70 -4 minecraft:stone",
     "execute as @a run time query gametime",
     "helixgame checkpoint status",
     "helixgame fall_rescue status",
@@ -30,6 +33,8 @@ describe("Minecraft command risk canonicalization", () => {
     "gamerule keepInventory true",
     "data merge entity @s {NoGravity:1b}",
     "execute as @a run time set night",
+    "execute if block 12 70 -4 minecraft:stone run setblock 12 70 -4 minecraft:air",
+    "execute if block 12 70 -4 minecraft:stone run give @s minecraft:diamond",
     "some_mod custom subcommand",
   ])("does not relabel the mutating or unknown form %s", (command) => {
     expect(classifyKnownMinecraftReadOnlyCommand(command)).toBeNull();
@@ -46,6 +51,8 @@ describe("Minecraft command risk canonicalization", () => {
     ["effect clear @s", "player_state", "player_mutation"],
     ["time set day", "world_time_weather", "world_mutation"],
     ["setblock 0 80 0 minecraft:stone", "world_build", "world_mutation"],
+    ["execute if block 12 70 -4 minecraft:stone", "query", "read_only"],
+    ["execute if block 12 70 -4 minecraft:stone run setblock 12 70 -4 minecraft:air", "world_build", "world_mutation"],
     ["data merge entity @s {NoAI:0b}", "entity_control", "world_mutation"],
     ["data modify entity @s Health set value 20f", "entity_control", "world_mutation"],
     ["data remove entity @s NoGravity", "entity_control", "world_mutation"],

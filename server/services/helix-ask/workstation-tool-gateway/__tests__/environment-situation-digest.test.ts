@@ -8,10 +8,13 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import type { HelixWorkstationGatewayAccountContext } from "../account-policy";
 import {
+  authorizeMinecraftSituationDigestRoomRelease,
   environmentSituationDigestMinecraftManifest,
   executeEnvironmentSituationDigestGatewayCapability,
   type EnvironmentSituationDigestGatewayDependencies,
 } from "../environment-situation-digest";
+import { minecraftObservedActorRef } from "../../../environment-connectors/events/minecraft-observed-actor-ref";
+import type { BoundRoomEvidenceSourceCandidate } from "../bound-room-evidence";
 
 const ROOM_ID = "shared_realtime_room:digest-test";
 const PROFILE_ID = "profile:digest-test";
@@ -128,6 +131,7 @@ const deps = (
   }) as never),
   resolveContext: vi.fn(async () => context),
   readDigest: vi.fn(async () => freshObservation),
+  authorizePlayerRelease: vi.fn(async () => true),
   ...overrides,
 });
 
@@ -174,6 +178,63 @@ describe("Minecraft situation digest workstation gateway", () => {
       participantId: PARTICIPANT_ID,
     });
     expect(JSON.stringify(result.executedArgs)).not.toContain("binding_ref");
+  });
+
+  it("withholds a fresh player digest until both unscoped room audiences are released", async () => {
+    const authorizePlayerRelease = vi.fn(async () => false);
+    const result = await executeEnvironmentSituationDigestGatewayCapability({
+      turnId: "ask:digest:unreleased",
+      accountContext: accountContext(),
+      conversationThreadId: `helix-ask:room:${ROOM_ID}`,
+      dependencies: deps({ authorizePlayerRelease }),
+    });
+    expect(authorizePlayerRelease).toHaveBeenCalledWith({
+      context, digest: freshObservation.digest,
+      audiences: ["gpt_live", "paired_codex"],
+    });
+    expect(result).toMatchObject({
+      ok: false, status: "blocked", error: "forbidden",
+      observation: { digest: null, eligible_for_current_turn_reentry: false },
+    });
+    expect(JSON.stringify(result)).not.toContain("environment_action_workflow:test");
+  });
+
+  it("requires a current exact source, selected actor and every requested release audience", async () => {
+    const nowMs = Date.parse("2026-08-05T12:00:10.000Z");
+    const nativeId = "e6b8e983-b138-3202-9413-336c164cfec8";
+    const actorRef = minecraftObservedActorRef({
+      roomId: ROOM_ID, sourceId: context.sourceId,
+      worldId: context.worldId, stableActorId: nativeId,
+    });
+    expect(actorRef).not.toBeNull();
+    const source = {
+      roomId: ROOM_ID, sourceId: context.sourceId,
+      worldId: context.worldId, bindingId: "room_source_binding:digest-test",
+      domain: "minecraft", ownerProfileId: PROFILE_ID,
+      requestReceivedAt: "2026-08-05T12:00:00.000Z",
+      requestFreshnessMaxAgeMs: 30_000,
+      adapterAdmission: { producer_epoch_ref: freshObservation.digest?.producer_epoch_ref },
+    } as BoundRoomEvidenceSourceCandidate;
+    const listCandidates = vi.fn(async () => [source]);
+    const readSubjectNativeId = vi.fn(async () => nativeId);
+    const listReleases = vi.fn(async ({ audience }: { audience: string }) =>
+      new Set(audience === "gpt_live" ? [actorRef!] : []));
+    const check = (digest = freshObservation.digest!) =>
+      authorizeMinecraftSituationDigestRoomRelease({
+        context, digest, audiences: ["gpt_live", "paired_codex"], nowMs,
+        dependencies: { listCandidates, readSubjectNativeId, listReleases: listReleases as never },
+      });
+    expect(await check()).toBe(false);
+    listReleases.mockImplementation(async () => new Set([actorRef!]));
+    expect(await check()).toBe(true);
+    expect(readSubjectNativeId).toHaveBeenCalledWith({
+      context, digest: freshObservation.digest,
+      sourceBindingId: source.bindingId,
+    });
+    expect(await check({ ...freshObservation.digest!, subject_ref: "subject_binding:other" })).toBe(false);
+    expect(listReleases).toHaveBeenCalledWith(expect.objectContaining({
+      audience: "gpt_live", source, nowMs,
+    }));
   });
 
   it("fails before environment lookup without a trusted room session", async () => {

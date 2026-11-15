@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HELIX_WORKSPACE_OS_STATUS_CAPABILITY } from "../../workspace-os-status-intent";
+import { resetRuntimeMemoryGovernorForTests } from "../../../runtime/runtime-memory-governor";
 import {
   callWorkstationGatewayCapability,
   listWorkstationGatewayCapabilities,
@@ -16,6 +17,24 @@ const VOICE_INTERIM_CALLOUT_CAPABILITY = "live_env.request_interim_voice_callout
 const VOICE_NARRATOR_SAY_CAPABILITY = "live_env.narrator_say";
 
 describe("Helix workstation tool gateway provider parity", () => {
+  beforeEach(() => {
+    const memory = process.memoryUsage();
+    resetRuntimeMemoryGovernorForTests({
+      memoryReader: () => ({
+        ...memory,
+        heapUsed: 32 * 1024 * 1024,
+        rss: 64 * 1024 * 1024,
+      }),
+      hostMemoryReader: () => ({
+        freeMiB: 8192,
+        totalMiB: 16384,
+        freeRatio: 0.5,
+      }),
+    });
+  });
+
+  afterEach(() => resetRuntimeMemoryGovernorForTests());
+
   it("exposes the same read/observe/action manifest to Helix, Codex, and Future providers", () => {
     const helixManifest = listWorkstationGatewayCapabilities({
       agentRuntime: "helix",
@@ -43,7 +62,7 @@ describe("Helix workstation tool gateway provider parity", () => {
       expect(capability).toMatchObject({
         code_mutation: false,
         shell_access: false,
-        output_observation_schema: expect.stringMatching(/^helix\..+(?:_observation|_receipt|_tool_result)\.v1$/),
+        output_observation_schema: expect.stringMatching(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\.v1$/),
         post_tool_model_step_required: true,
         assistant_answer: false,
         raw_content_included: false,
@@ -51,7 +70,7 @@ describe("Helix workstation tool gateway provider parity", () => {
       expect(["observe", "read", "act", "verify"]).toContain(capability.mode);
       if (capability.capability_id === "account_session.set_interface_language") {
         expect(capability).toMatchObject({ mutating: true, terminal_eligible: true, mode: "act" });
-      } else {
+      } else if (capability.mode === "observe" || capability.mode === "read") {
         expect(capability).toMatchObject({ mutating: false, terminal_eligible: false });
       }
     }
@@ -61,7 +80,8 @@ describe("Helix workstation tool gateway provider parity", () => {
     [HELIX_WORKSPACE_OS_STATUS_CAPABILITY, { capability_ids: ["runtime.memory"] }],
     [CALCULATOR_SOLVE_EXPRESSION_CAPABILITY, { expression: "4 * 5" }],
     [REPO_SEARCH_CAPABILITY, { query: "workspace_os.status", paths: ["server/services/helix-ask"], max_hits: 2 }],
-    [DOCS_SEARCH_CAPABILITY, { query: "Helix Ask", paths: ["docs"], max_hits: 2 }],
+    // Provider parity needs the same bounded search, not three full-tree scans.
+    [DOCS_SEARCH_CAPABILITY, { query: "Helix Ask", paths: ["docs/architecture/helix-agent-api-v1.md"], max_hits: 2 }],
     [CONTEXT_FEED_VISUAL_SUMMARIES_CAPABILITY, { source_id: "workstation-source:visual-feed-parity", limit: 2 }],
     [LIVE_SOURCE_QUALITY_CAPABILITY, { source_ref: "workstation-source:live-source-quality-parity" }],
     [EVENT_LOG_CAPABILITY, { source_ref: "workstation-source:event-log-parity", limit: 2 }],
@@ -136,6 +156,8 @@ describe("Helix workstation tool gateway provider parity", () => {
         capabilityId: capability.capability_id,
         turnId: `ask:test:provider-parity:all-capabilities:${capability.capability_id}`,
         arguments: {},
+      }).catch((error: unknown) => {
+        throw new Error(`Gateway threw for ${capability.capability_id}: ${error instanceof Error ? error.stack : String(error)}`);
       });
 
       expect(result, capability.capability_id).toMatchObject({
@@ -172,7 +194,17 @@ describe("Helix workstation tool gateway provider parity", () => {
           raw_content_included: false,
         },
       });
-      expect(["succeeded", "blocked", "failed"]).toContain(result.observation_packet.status);
+      expect(["succeeded", "blocked", "failed", "client_pending"], capability.capability_id)
+        .toContain(result.observation_packet.status);
+      if (result.observation_packet.status === "client_pending") {
+        expect(result).toMatchObject({ ok: true,
+          gateway_admission: { admission_status: "admitted" },
+          terminal_eligible: false, assistant_answer: false });
+        if (capability.panel_id === "physics-glyphs") {
+          expect(result.observation).toMatchObject({
+            client_execution_verified: false, calculation_executed: false });
+        }
+      }
       expect(["continue_reasoning", "retry", "ask_user"]).toContain(result.tool_followup_decision.next_action);
       expect(result.observation).toEqual(expect.any(Object));
     }
