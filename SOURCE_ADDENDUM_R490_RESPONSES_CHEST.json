@@ -1,0 +1,26 @@
+{
+  "canonical_commit": "dea42c253d0b996d0766855790ea25a0cff62e3e",
+  "scope": "Synthetic resident companion tests for same-actor recovery and Responses-selected chest transfers. This selection depends on the private test harness and its implementation modules.",
+  "files": [
+    {
+      "path": "server/services/environment-connectors/resident-control/__tests__/companion-resident-actor-preparation.test.ts",
+      "sha256": "8188a8a83054c892dd93f8cf99b0457bc0d4c47ee26e478e632485e02d1ceb6a",
+      "canonical_sha256": "454aeab79ba3e9c2a7f7b73b1af8c8212cac2f062fc45a48cd73407d01dfc531",
+      "transformation": "Normalize trailing whitespace and replace the local demo save label where present with a synthetic test label."
+    },
+    {
+      "path": "server/services/environment-connectors/resident-control/__tests__/companion-resident-desktop-session.test.ts",
+      "sha256": "e43c84e1cf069f1f4dcbeb8f8057d7c5919552b203fb1cbd6d7bab0d30a8bb34"
+    },
+    {
+      "path": "server/services/environment-connectors/resident-control/__tests__/companion-resident-launch.test.ts",
+      "sha256": "df65e4ba66b354a222e5941228271958cb7d9d5aa365cd76b2a7f30ae2c340c8",
+      "canonical_sha256": "3c0511d2023d49b1eb8d90ec5c3510b8eb55cd5b62d99ebad053de1011f1afcf",
+      "transformation": "Normalize trailing whitespace and replace the local demo save label where present with a synthetic test label."
+    },
+    {
+      "path": "server/services/environment-connectors/resident-control/__tests__/companion-resident-responses.test.ts",
+      "sha256": "3686b345bbcb5fd4a7ca167fccdb6c0fd1916d6d24897ae21bb7f8c42ff75b2d"
+    }
+  ]
+}
