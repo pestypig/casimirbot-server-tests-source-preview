@@ -26,4 +26,10 @@ describe("download-first public site route boundary", () => {
       expect(shouldRedirectPublicSitePage(path, { ...siteOnly, CASIMIR_DESKTOP_HOST: "1" })).toBe(false);
     }
   });
+
+  it("serves the remote-work demo and login-gated pilot shell", () => {
+    for (const path of ["/remote-work", "/remote-work/pilot", "/remote-work/pilot/session"]) {
+      expect(shouldRedirectPublicSitePage(path, siteOnly)).toBe(false);
+    }
+  });
 });
