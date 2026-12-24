@@ -65,6 +65,10 @@ describe("desktop MCP tunnel transition broker presentation", () => {
     expect(isDesktopPersonalWorkstationPresentationAllowed(account, installation, request)).toBe(true);
     const contractRequest = { ...request, controlId: undefined,
       targetId: "setup-contract-review:ad033920-f0ed-4766-bd4b-4013cad9ab7a" };
+    const preview={...contractRequest,panelId:"project-window-preview",targetId:"window-preview-result"};
+    expect(isDesktopPersonalWorkstationPresentationAllowed(account,installation,preview)).toBe(true);
+    expect(isDesktopPersonalWorkstationPresentationAllowed(account,installation,{...preview,targetId:"other-target"})).toBe(false);
+    expect(isDesktopPersonalWorkstationPresentationAllowed(account,installation,{...preview,deviceId:"other"})).toBe(false);
     expect(isDesktopPersonalWorkstationPresentationAllowed(
       account, installation, contractRequest)).toBe(true);
     expect(isDesktopPersonalWorkstationPresentationAllowed(

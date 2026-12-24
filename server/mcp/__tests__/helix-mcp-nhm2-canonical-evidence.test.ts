@@ -97,11 +97,54 @@ describe("NHM2 canonical solve evidence MCP", () => {
     }
   });
 
+  it("shares the panel receipts without taking state or granting physical authority", async () => {
+    const name = "helix_nhm2_research_replay";
+    const connection = await connect(principal("developer", [HELIX_AGENT_RUN_READ_SCOPE]));
+    try {
+      const call = (operation: string) => connection.client.callTool({ name, arguments: { operation } });
+      expect((await call("verify")).structuredContent).toMatchObject({verified:true,run:null});
+      const replay = await call("rerun");
+      expect(replay.structuredContent).toMatchObject({
+        manifest:{schema:"nhm2.observer-grid/1"}, run:{comparison:{pass:true,exact:true}},
+        claimLocks:{propulsionClaimAllowed:false,physicalViabilityClaimAllowed:false},
+      });
+      expect((await call("field_response")).structuredContent).toMatchObject({
+        source:{alpha:0.7,coordinateLagS:0.5},measurement:{peakSeparationM:expect.any(Number)},
+        locks:{propulsionClaimAllowed:false,physicalViabilityClaimAllowed:false},
+        window_preview:{kind:"simulation",source:"nhm2",mode:"stream"},
+      });
+      const sim = await call("tile_comparison");
+      expect(sim.structuredContent).toMatchObject({
+        schema:"nhm2.tile.comparison/1",simulation:true,propulsionClaimAllowed:false,
+        trials:[{controller:"none"},{controller:"fixed"},{controller:"agent"}],
+      });
+      expect((await connection.client.callTool({name,arguments:{operation:"tile_comparison",x:1}})).isError).toBe(true);
+    } finally { await connection.close(); }
+    const denied = await connect(principal("developer", []));
+    try {
+      expect((await denied.client.callTool({name,arguments:{operation:"rerun"}})).isError).toBe(true);
+    } finally { await denied.close(); }
+  });
+
+  it("only prepares reviewable flight plans without giving an agent state authority", async () => {
+    const name="helix_nhm2_flight_proposal";
+    const plan={schema:"nhm2.flight.plan/1",positionM:[45,-30,10],rpyDeg:[35,0,-45],controller:"agent",disturbance:"cross"};
+    const connection=await connect(principal("developer",[HELIX_AGENT_RUN_READ_SCOPE]));
+    try {
+      const proposal=await connection.client.callTool({name,arguments:plan});
+      expect(proposal.structuredContent).toMatchObject({plan,execution_authority:false,reviewRequired:true,propulsionClaimAllowed:false});
+      expect(proposal.structuredContent).not.toHaveProperty("id");
+      expect((await connection.client.callTool({name,arguments:{...plan,operation:"approve"}})).isError).toBe(true);
+    } finally {await connection.close();}
+  });
+
   it("keeps the research tool out of public account catalogs", async () => {
     const connection = await connect(principal("user", [HELIX_AGENT_RUN_READ_SCOPE]));
     try {
       const names = (await connection.client.listTools()).tools.map((tool) => tool.name);
       expect(names).not.toContain("helix_nhm2_canonical_solve_evidence");
+      expect(names).not.toContain("helix_nhm2_research_replay");
+      expect(names).not.toContain("helix_nhm2_flight_proposal");
     } finally {
       await connection.close();
     }

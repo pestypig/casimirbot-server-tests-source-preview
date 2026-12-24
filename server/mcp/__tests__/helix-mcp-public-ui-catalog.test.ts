@@ -156,21 +156,33 @@ describe("Helix MCP public UI catalog", () => {
       });
       expect(result.isError, JSON.stringify(result)).not.toBe(true);
       const catalog = result.structuredContent as Record<string, unknown>;
-      expect(catalog.controls).toEqual(PUBLIC_CONTROLS);
+      const allControls = [...catalog.controls as Array<{control_id:string}>];
+      let offset = catalog.next_control_offset;
+      while (offset !== null) {
+        expect(offset).toBe(allControls.length);
+        const page = await connection.client.callTool({name:"helix_public_ui_catalog",arguments:{control_offset:offset}});
+        expect(page.isError).not.toBe(true);
+        const body = page.structuredContent as Record<string,unknown>;
+        expect(helixMcpEvidenceObservationSchema.parse(body.mcp_evidence).payload.controls).toEqual(body.controls);
+        expect((body.controls as unknown[]).length).toBeGreaterThan(0);
+        allControls.push(...body.controls as Array<{control_id:string}>);
+        offset = body.next_control_offset;
+      }
+      expect(allControls).toEqual(PUBLIC_CONTROLS);
       expect((catalog.surfaces as Array<{ surface_id: string }>).some((surface) =>
         surface.surface_id === "workstation.panel.star-watcher")).toBe(true);
       expect(HELIX_PUBLIC_UI_CONTROL_CATALOG.length - PUBLIC_CONTROLS.length).toBe(29);
-      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+      expect(allControls.some((control) =>
         control.control_id.includes("realtime-texture-pack") ||
         control.control_id.includes("RealtimeTexturePackControls.tsx"))).toBe(false);
-      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+      expect(allControls.some((control) =>
         ["prepare-in-ask", "theory-experiment-target", "theory-experiment-badges", "input", "reset-projection", "continue-execution-closure-in-ask"]
           .some((suffix) => control.control_id === `workstation.panel.workflow-demo-lab.workflow-demo-lab-panel.${suffix}`))).toBe(false);
-      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+      expect(allControls.some((control) =>
         control.control_id === "workstation.panel.workflow-demo-lab.workflow-demo-lab-panel.pause")).toBe(true);
-      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+      expect(allControls.some((control) =>
         control.control_id === "workstation.panel.postulate-board.postulate-board-panel.void-copy-graph-review-packet-proposal-postulate")).toBe(false);
-      expect((catalog.controls as Array<{ control_id: string }>).some((control) =>
+      expect(allControls.some((control) =>
         control.control_id === "workstation.panel.postulate-board.postulate-board-panel.void-load-board")).toBe(true);
       const paths = catalog.workspace_paths as Array<{panel_id:string;uri:string}>;
       expect(paths.length).toBeGreaterThan(0);
@@ -401,6 +413,93 @@ describe("Helix MCP public UI catalog", () => {
     }
   });
 
+  it("inspects ordered catalog links under read scope without issuing actions or exposing locked IDs", async () => {
+    const name = "helix_workstation_capability_list";
+    const connection = await connect([HELIX_AGENT_RUN_READ_SCOPE]);
+    const classify = "scientific-calculator.classify_expression";
+    const solve = "scientific-calculator.solve_expression";
+    try {
+      const list = await connection.client.listTools();
+      expect(list.tools.find(t => t.name === name)?.inputSchema.properties).toHaveProperty("sequence");
+      expect(list.tools.find(t => t.name === name)?.inputSchema.properties).toHaveProperty("connections");
+      const inspect = (sequence: string[]) => connection.client.callTool({ name, arguments: { sequence } });
+      const result = await inspect(["docs.search", classify, solve, "moral-graph.reflect_context"]);
+      expect(result.isError, JSON.stringify(result)).not.toBe(true);
+      expect(result.structuredContent).toMatchObject({
+        schema: "helix.workstation_capability_sequence.v1", executed: false, authority_granted: false,
+        steps: [
+          { step: 1, inputs: [] },
+          { step: 2, inputs: expect.arrayContaining([{ kind: "text_evidence", from_steps: [1] }]) },
+          { step: 3, inputs: expect.arrayContaining([
+            { kind: "calculator_expression_template", from_steps: [2] },
+            { kind: "numeric_value_evidence", from_steps: [1] },
+          ]) },
+          { step: 4, outputs: ["claim_boundary", "source_ref"] },
+        ],
+        unmatched_inputs: expect.arrayContaining([expect.objectContaining({
+          kind: "bound_calculator_expression",
+          producer_examples: expect.arrayContaining(["scientific-calculator.bind_variables"]),
+        })]),
+      });
+      expect(JSON.stringify(result)).not.toMatch(/input_schema|locked_capabilities|approval_token/);
+      const reversed = await inspect([solve, classify]);
+      expect(reversed.structuredContent).toMatchObject({
+        steps: [{ inputs: expect.arrayContaining([{ kind: "calculator_expression_template", from_steps: [] }]) }, {}],
+      });
+      const catalog = await connection.client.callTool({ name, arguments: {} });
+      const { locked_capabilities } = catalog.structuredContent as { locked_capabilities: {capability_id: string}[] };
+      const locked = locked_capabilities[0].capability_id;
+      const connections = {from:"text_evidence",to:"calculator_result"};
+      const choices = await connection.client.callTool({name,arguments:{connections}});
+      expect(choices.structuredContent).toMatchObject({
+        distance:2,executed:false,authority_granted:false,links:expect.arrayContaining([
+          expect.objectContaining({step:1,capability_id:classify}),
+          expect.objectContaining({step:2,capability_id:solve}),
+        ]),
+      });
+      expect(JSON.stringify(choices)).not.toContain(locked);
+      expect(JSON.stringify(choices)).not.toMatch(/input_schema|locked_capabilities|approval_token/);
+      const deps=await connection.client.callTool({name,arguments:{connections:{
+        available:["calculator_expression_template","numeric_value_evidence","source_ref"],to:"bound_calculator_expression"}}});
+      expect(deps.structuredContent).toMatchObject({distance:1,match:"all_declared_inputs",authority_granted:false,
+        links:expect.arrayContaining([expect.objectContaining({capability_id:"scientific-calculator.bind_variables"})])});
+      expect(JSON.stringify(deps)).not.toContain(locked);
+      const blocked={available:["calculator_expression_template","numeric_value_evidence"],to:"calculator_result",
+        exclude:["scientific-calculator.read_visible_result","scientific-calculator.bind_variables"]};
+      const gap=await connection.client.callTool({name,arguments:{connections:blocked}});
+      expect(gap.structuredContent).toMatchObject({distance:null,links:[],executed:false,authority_granted:false,
+        single_input_options:{total:1,examples:[{kind:"bound_calculator_expression",stages_if_supplied:1}]}});
+      expect(JSON.stringify(gap)).not.toContain(locked);
+      const supplied=await connection.client.callTool({name,arguments:{connections:{...blocked,
+        available:[...blocked.available,"bound_calculator_expression"]}}});
+      expect(supplied.structuredContent).toMatchObject({distance:1,executed:false});
+      expect((await connection.client.callTool({name,arguments:{connections:{...connections,available:[]}}})).isError).toBe(true);
+      expect((await connection.client.callTool({name,arguments:{connections,sequence:[solve]}})).isError).toBe(true);
+      for (const id of [locked, "not.registered"]) {
+        const denied = await inspect([solve, id]);
+        expect(denied.isError).toBe(true);
+        expect(JSON.stringify(denied)).not.toContain(id);
+        expect(JSON.stringify(denied)).not.toContain(solve);
+      }
+    } finally {
+      await connection.close();
+    }
+    const withoutRead = await connect([HELIX_SHARED_LIVE_ROOM_READ_SCOPE]);
+    try {
+      const denied = await withoutRead.client.callTool({ name, arguments: { sequence: [solve] } });
+      expect(denied.isError).toBe(true);
+      expect(JSON.stringify(denied)).toContain("insufficient_scope");
+      const hidden = await withoutRead.client.callTool({name,arguments:{connections:{from:"text_evidence",to:"calculator_result"}}});
+      expect(hidden.isError).toBe(true);
+      expect(JSON.stringify(hidden)).not.toContain(solve);
+      const deniedInputs=await withoutRead.client.callTool({name,arguments:{connections:{available:[],to:"calculator_result"}}});
+      expect(deniedInputs.isError).toBe(true);
+      expect(JSON.stringify(deniedInputs)).not.toContain(solve);
+    } finally {
+      await withoutRead.close();
+    }
+  });
+
   it("discovers account-allowlisted workstation capabilities and invokes them through the gateway", async () => {
     const connection = await connect([
       HELIX_AGENT_RUN_READ_SCOPE,
@@ -444,11 +543,40 @@ describe("Helix MCP public UI catalog", () => {
       expect(catalog.locked_capabilities.map((capability) => capability.capability_id))
         .not.toContain("live_env.request_interim_voice_callout");
 
+      // Use actual evidence from the first read through the existing, separately
+      // scoped invocation tool. The discovery response cannot supply arguments.
+      const alternatives = await connection.client.callTool({
+        name: "helix_workstation_capability_list",
+        arguments: { mode:"read",connections:{from:"text_evidence",to:"calculator_result"} },
+      });
+      const {links:options} = alternatives.structuredContent as {
+        links: {step:number; capability_id:string; via_inputs:string[]; via_outputs:string[]}[];
+      };
+      const type = "calculator_expression_template";
+      const sequence = [
+        options.find(row=>row.step===1 && row.via_outputs.includes(type))?.capability_id,
+        options.find(row=>row.step===2 && row.via_inputs.includes(type) &&
+          row.capability_id==="scientific-calculator.solve_expression")?.capability_id,
+      ];
+      expect(sequence).toEqual(["scientific-calculator.classify_expression","scientific-calculator.solve_expression"]);
+      const links = await connection.client.callTool({
+        name: "helix_workstation_capability_list", arguments: { sequence },
+      });
+      expect(links.structuredContent).toMatchObject({
+        executed:false, steps:[{capability_id:sequence[0]}, {capability_id:sequence[1],
+          inputs:expect.arrayContaining([{kind:"calculator_expression_template",from_steps:[1]}])}],
+      });
+      const classified = await connection.client.callTool({
+        name: "helix_workstation_capability_call",
+        arguments: { capability_id: sequence[0], arguments: { expression: "2 + 2 * 3" }, mode: "read" },
+      });
+      expect(classified.structuredContent).toMatchObject({ok:true,observation_packet:{status:"succeeded"}});
+      const { expression } = (classified.structuredContent as {observation:{expression:string}}).observation;
       const allowedCall = await connection.client.callTool({
         name: "helix_workstation_capability_call",
         arguments: {
-          capability_id: "scientific-calculator.solve_expression",
-          arguments: { expression: "2 + 2" },
+          capability_id: sequence[1],
+          arguments: { expression },
           mode: "read",
         },
       });
@@ -456,6 +584,7 @@ describe("Helix MCP public UI catalog", () => {
       expect(allowedCall.structuredContent).toMatchObject({
         schema: "helix.workstation_tool_gateway.call_result.v1",
         capability_id: "scientific-calculator.solve_expression",
+        observation: { expression: "2 + 2 * 3", result: "8" },
         assistant_answer: false,
         raw_content_included: false,
       });

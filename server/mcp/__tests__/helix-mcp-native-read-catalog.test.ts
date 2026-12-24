@@ -21,6 +21,8 @@ import { createHelixMcpServer } from "../helix-mcp-server";
 import { SharedLiveRoomControlService } from
   "../../services/shared-live-room-control/service";
 import {acquireSolarMagneticArchiveProduct} from '../../services/solar-research/magnetic-archive-acquisition';
+import * as previewActivity from "../../services/helix-ask/window-preview-activity";
+import { WINDOW_PREVIEW_CEPHEID_BADGE } from "@shared/window-preview-view";
 
 function principal(accountType: "developer" | "user" = "developer"): HelixAgentApiPrincipal {
   const policy = accountType === "developer" ? HELIX_DEVELOPER_ACCOUNT_POLICY : HELIX_USER_ACCOUNT_POLICY;
@@ -148,6 +150,8 @@ const developerOnlyMcpTools = {
   ],
   "NHM2 archived diagnostic and theory components require a separate proof-lane release decision": [
     "helix_nhm2_canonical_solve_evidence",
+    "helix_nhm2_research_replay",
+    "helix_nhm2_flight_proposal",
     "helix_nhm2_theory_component",
   ],
   "Yb-171 theory proposal reader remains an unqualified experimental research tool": [
@@ -424,7 +428,7 @@ describe("native read-only tool authentication declarations", () => {
       vi.unstubAllEnvs();
     }
   });
-  it("keeps the personal-local P1 catalog at ordinary-user parity", async () => {
+  it("adds only the two paired workstation panel tools to the ordinary-user P1 catalog", async () => {
     vi.stubEnv("HELIX_MCP_TOOL_LIST_PAGE_BYTES", "240000");
     const stores = supervisorStores();
     const ordinary = await connect(principal("user"), undefined, stores);
@@ -432,14 +436,41 @@ describe("native read-only tool authentication declarations", () => {
     try {
       const ordinaryNames = await allToolNames(ordinary.client);
       const personalNames = await allToolNames(personal.client);
-      expect(personalNames).toEqual(ordinaryNames);
+      // Only the personal-local grant can bind panel work to a task on this device.
+      const pairedPanelNames = ["helix_workstation_panel_prepare", "helix_workstation_panel_read"];
+      for (const name of pairedPanelNames) expect(ordinaryNames).not.toContain(name);
+      expect(personalNames).toEqual([...ordinaryNames, ...pairedPanelNames].sort());
       expect(personalNames).toContain("helix_agent_setup_resume_exact_task");
       expect(personalNames).toContain("helix_discord_paired_room_reservation_renew");
       expect(personalNames).toContain("helix_public_ui_catalog");
+      expect((await personal.client.listTools()).tools.map(tool => tool.name)).toEqual(expect.arrayContaining([
+        "helix_window_preview_activity_read", "helix_window_preview_view_publish",
+      ]));
     } finally {
       await personal.close();
       await ordinary.close();
       vi.unstubAllEnvs();
+    }
+  });
+  it("projects a real Cepheid tool result through the authenticated Personal MCP path", async () => {
+    const actor = personalPrincipal();
+    actor.scopes.add(HELIX_AGENT_RUN_READ_SCOPE);
+    const record = vi.spyOn(previewActivity, "recordPreviewTheoryReflection").mockResolvedValue(undefined);
+    const connection = await connect(actor, async () => {});
+    try {
+      const reflected = await connection.client.callTool({
+        name: "helix_theory_reflection_directory", arguments: { badgeId: WINDOW_PREVIEW_CEPHEID_BADGE },
+      });
+      expect(reflected.isError).not.toBe(true);
+      expect(reflected.structuredContent).toMatchObject({
+        matches: expect.arrayContaining([expect.objectContaining({ id: WINDOW_PREVIEW_CEPHEID_BADGE })]),
+      });
+      expect(record).toHaveBeenCalledWith(actor.accountProfileId, expect.arrayContaining([
+        expect.objectContaining({ id: WINDOW_PREVIEW_CEPHEID_BADGE }),
+      ]));
+    } finally {
+      await connection.close();
+      record.mockRestore();
     }
   });
   it("admits the personal P1 setup read only with current native trust", async () => {

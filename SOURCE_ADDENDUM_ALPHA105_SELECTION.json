@@ -1,0 +1,22 @@
+{
+  "canonical_commit": "af2d3b3ecfd0f5b79875bb7618bde585885d0c2a",
+  "scope": "Desktop and MCP catalog tests",
+  "files": [
+    {
+      "path": "server/__tests__/desktop-mcp-tunnel-transition-broker.test.ts",
+      "sha256": "a0c156c7b949cb10271729b5665d8bafa852da7a4294bf602e8d7dc44aec27fc"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-native-read-catalog.test.ts",
+      "sha256": "43be1e0c48b6429b995195e47059245e6bbb59d630a63a4d24586cde5abb847e"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-nhm2-canonical-evidence.test.ts",
+      "sha256": "323788f2b63d3a193ee7e3b4ba22b62371d909e54761cd3fcdb3a9462c35dbdd"
+    },
+    {
+      "path": "server/mcp/__tests__/helix-mcp-public-ui-catalog.test.ts",
+      "sha256": "5c6f01e71d7c26f10208ace3a9f6ab67a8afd9b8c83666d68b30d71ba918b5d4"
+    }
+  ]
+}
